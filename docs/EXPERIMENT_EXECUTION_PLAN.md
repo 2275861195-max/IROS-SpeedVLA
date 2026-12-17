@@ -35,7 +35,7 @@ Counts below are *episode-method-configuration evaluations*, not action steps or
 | C1 | RoboCasa/pi0.5 | independent 30 starts x eligible task count T_pi x 11 method/config cells | 330 T_pi <= 2,310 |
 | C2 | RoboCasa/GR00T | independent 30 starts x eligible task count T_g x 11 cells | 330 T_g <= 2,310 |
 
-Total planned A0–A3 + B1 + C0–C2: **up to 8,020 new episode-method evaluations** if all seven RoboCasa tasks qualify for both policies and every private LM cell is executed. This includes 20 pi0.5 canary/smoke episodes and excludes B0 (8 plus parity), optional A4, RoboCasa small port smoke/calibration, missing archived controls, external comparators and targeted extra model ablations. Do not reserve or launch the whole total upfront. A0+A1+A1-LM = 220 including smoke/parity, with only 200 in the actual first pilot. If LM is blocked, the public first pilot is 160, not 200.
+Total planned A0–A3 + B1 + C0–C2: **up to 7,920 new episode-method evaluations** if all seven RoboCasa tasks qualify for both policies and every private LM cell is executed. This includes 20 pi0.5 canary/smoke episodes and excludes B0 (8 plus parity), optional A4, RoboCasa small port smoke/calibration, missing archived controls, external comparators and targeted extra model ablations. Do not reserve or launch the whole total upfront. A0+A1+A1-LM = 220 including smoke/parity, with only 200 in the actual first pilot. If LM is blocked, the public first pilot is 160, not 200.
 
 ## 2. Freeze the speed settings on development data
 
