@@ -1,5 +1,6 @@
 """Print reproducible LIBERO command shards; never starts experiments itself."""
 import argparse
+import csv
 from pathlib import Path
 import shlex
 import yaml
@@ -12,17 +13,18 @@ MODULES = ["tve@2/3","tve@3/2","predictive@3","tve_predictive@2/3","tve_predicti
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--phase", choices=["pilot","confirm-baseline","predictive-dev","predictive-confirm","module-dev","module-confirm"], required=True)
+    p.add_argument("--phase", choices=["pilot","confirm-baseline","predictive-dev","predictive-confirm","module-pilot","module-dev","module-confirm"], required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--key", type=int, default=None, help="match audited historical seed key")
     p.add_argument("--inits", default=None, help="override only with predeclared common archive-matched starts")
     p.add_argument("--include-controls", action="store_true", help="for module phases only; explicit missing-baseline rerun")
+    p.add_argument("--scope-out",type=Path,default=None,help="write exact planned episode keys for result audit")
     a = p.parse_args()
     config = yaml.safe_load((Path(__file__).resolve().parent.parent/"configs/representative_tasks.yaml").read_text())["libero"]
     pilot = a.phase == "pilot"
     module = a.phase.startswith("module-")
-    dev = pilot or a.phase.endswith("-dev")
+    dev = pilot or a.phase.endswith("-dev") or a.phase=="module-pilot"
     methods = MODULES if module else PREDICTIVE if a.phase.startswith("predictive-") else BASE
     if a.include_controls:
         if not module:
@@ -33,7 +35,19 @@ def main():
     key = a.key if a.key is not None else (0 if module else split["key"])
     inits = a.inits or ("10-19" if module and not dev else split["init"])
     print("set -eu")
-    for suite, tasks in config["pilot" if pilot else "representative"].items():
+    selected = {"libero_spatial":[0],"libero_goal":[0,2,9]} if a.phase=="module-pilot" else config["pilot" if pilot else "representative"]
+    if a.scope_out is not None:
+        starts=[]
+        for part in inits.split(","):
+            lo,_,hi=part.partition("-")
+            starts.extend(range(int(lo),int(hi or lo)+1))
+        if len(starts)!=len(set(starts)):
+            p.error("duplicate starts")
+        a.scope_out.parent.mkdir(parents=True,exist_ok=True)
+        with a.scope_out.open("w",newline="") as f:
+            w=csv.writer(f); w.writerow(["suite","task","init","key"])
+            w.writerows((suite,task,i,key) for suite,tasks in selected.items() for task in tasks for i in starts)
+    for suite, tasks in selected.items():
         args = ["python","scripts/run_libero.py","--methods",*methods,
                 "--suites",suite,"--tasks",",".join(map(str,tasks)),
                 "--inits",inits,"--key",str(key),
