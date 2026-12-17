@@ -60,20 +60,32 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
         trace.update(chunks=[], states=[])
     if detailed:
         trace['steps'] = []
+        trace['queries'] = []
+        trace['control_hz'] = 20.0
+        trace['position_unit_m'] = response.unit if response is not None else .05
     while steps < MAX_STEPS[suite] and not done:
         if retimer.needs_query():
+            query_t = time.perf_counter() if detailed else 0.
             chunk = get_chunk(obs, retimer.chunks)
+            if detailed:
+                trace['queries'].append(dict(query=retimer.chunks, step=steps, seconds=time.perf_counter()-query_t, raw_chunk=np.asarray(chunk).tolist()))
             retimer.new_chunk(chunk)
             if trace is not None:
                 trace['chunks'].append(_digest(chunk))
         state = physical_state(obs['robot0_eef_pos'], obs['robot0_eef_quat'], env.robots[0].controller.goal_pos, _width(obs), _width(last)) \
             if hand and retimer.decision_due else None
         before = np.asarray(obs['robot0_eef_pos'], dtype=float).copy() if response is not None or detailed else None
+        if detailed:
+            theta_before = response.model.theta.tolist() if response is not None and response.model.theta is not None else None
+            history_before = [v.tolist() for v in response.model.history] if response is not None else []
+            window_before = float(retimer.e_left)
         t_plan = time.perf_counter() if detailed else 0.
         r = retimer.step(state)
         plan_s = time.perf_counter()-t_plan if detailed else 0.
         last = obs
+        env_t = time.perf_counter() if detailed else 0.
         obs, _, done, _ = env.step(r.action.tolist())
+        env_s = time.perf_counter()-env_t if detailed else 0.
         retimer.executed(r.action[-1])
         t_fit = time.perf_counter() if detailed else 0.
         if response is not None:
@@ -82,16 +94,20 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
             fit_s = time.perf_counter()-t_fit
             nominal = response.last_nominal if response is not None else r.action
             trace['steps'].append(dict(step=steps, chunk=retimer.chunks-1, u0=r.u0, u1=r.u1,
-                nominal=nominal.tolist(), sent=r.action.tolist(),
+                nominal=nominal.tolist(), sent=r.action.tolist(), rate=r.v, window_before=window_before,
+                row=r.row, query_started=bool(r.query), theta_before=theta_before, history_before=history_before,
                 applied_arm=np.clip(r.action[:6], -4., 4.).tolist(),
                 pos_before=before.tolist(), pos_after=np.asarray(obs['robot0_eef_pos']).tolist(),
-                gripper_opening=_width(obs), plan_seconds=plan_s, fit_seconds=fit_s,
+                gripper_opening=_width(obs), plan_seconds=plan_s, fit_seconds=fit_s, env_seconds=env_s,
                 optimizer=dict(response.last) if response is not None else None,
                 model=dict(response.model.diagnostics) if response is not None else None))
         rows += r.u1 - r.u0
         steps += 1
         if trace is not None:
             trace['states'].append(_digest(env.sim.get_state().flatten()))
+    if detailed:
+        trace['tve_decisions'] = [dict(step=d['step'], chunk=d['chunk'], rate=d['rate']) for d in retimer.decisions]
+        trace['response_counts'] = dict(response.counts) if response is not None else None
     return dict(success=int(bool(done)), steps=steps, limit=MAX_STEPS[suite], rows=round(rows, 4), queries=retimer.chunks, flips=len(retimer.flips))
 
 
