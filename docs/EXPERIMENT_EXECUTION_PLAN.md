@@ -121,7 +121,7 @@ bash runs/A3/run.sh
 
 For closed-slow use 2/1, 2.5/1.5, 4/3. Run private LM@2, @2.5, @4 on same scope. Do not run every ablation at every speed. Produce frontier, paired main results, computation cost, and limitations including cases with no gains. If needed reproduce compatible external acceleration methods (e.g. FreeSpeed) with audited code and identical starts/protocol; external method budgets are not in the above counts and exact adapters are not yet validated. Do not copy published scores as paired data.
 
-### A4 — Optional official LIBERO-40 headline
+### A4 — Optional full-task LIBERO-40 table (20 starts/task)
 
 After A2/A3 support the frozen method and budget permits, expand one high and optionally one moderate Full operating point to the remaining 30 tasks x 20 starts (600 or 1,200 new Full episodes). Reuse A2/A3 10-task data and matching archived controls; additional control/LM cells only as agreed and necessary for the headline. Do not merge dev episodes into held-out results. Example for open-slow cap3:
 
@@ -137,7 +137,7 @@ python scripts/plan_response_runs.py --phase module-full40 \
 bash runs/A4/run_extra.sh
 ```
 
-Combine exact A2/A3 held-out and A4 records for each selected point, audit all 800 starts per method. A restricted subset must be called a subset, not a full LIBERO-40 score. Do not postpone all transfer until optional A4 is finished; method freeze is sufficient.
+Combine exact A2/A3 held-out and A4 records for each selected point, audit all 800 starts per method. A restricted task subset must be called a subset, not a full LIBERO-40 result. Even the all-40-task table uses 20 starts/task; disclose this and do not imply equivalence to a published evaluation with a different episode protocol. Do not postpone all transfer until optional A4 is finished; method freeze is sufficient.
 
 ## 7. B — Fast-WAM: transfer the frozen full algorithm only
 
@@ -191,3 +191,7 @@ For every batch keep manifest.json, scope.csv, planned method/config, exact comm
 | C0/C1/C2 | Native screen/eligibility, direct speed baselines first, calibrated port, same-start module results |
 
 Current immediate request to Hanyi: **A0 then A1 only**. Report A1 artifacts and blockers before committing compute to the later batches. You may prepare Fast-WAM/RoboCasa environments in parallel but no bulk transfer before A1/A2 evidence.
+
+## Command generation check
+
+CPU-only verification of the exact generator Git blob `4b6ef74bf1bbd16f693f6a186897cbbe14c5c145` with the corresponding LIBERO task/split config: pilot 40 unique starts × 4 public methods = 160; A2 200 × 3 = 600; A3 200 × 3 = 600; A4 extra 600 × 1 = 600; full scope 800 × 1 = 800. Generated shell files passed `bash -n`. A2 and A3 scopes were equal; pilot and A2 disjoint; A2 and A4-extra disjoint with union equal to full scope. These checks validate command generation and counts only. No simulator, real model or GPU rollout was launched in this check.
