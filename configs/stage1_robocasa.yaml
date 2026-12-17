@@ -9,21 +9,16 @@ chunk_horizon: 16
 screening:
   split: "atomic_seen"
   min_native_sr: 0.65
-  episodes_per_task: 15
-  # Candidate diverse interaction categories (pick-place, doors, drawers, knobs/buttons, mobile)
+  episodes_per_task: 20
+  # Frozen representative official Atomic-Seen task IDs; see representative_tasks.yaml.
   candidate_tasks:
-    - "PnPCounterToCab"
-    - "PnPCabToCounter"
-    - "PnPCounterToSink"
-    - "PnPSinkToCounter"
-    - "OpenSingleDoor"
-    - "CloseSingleDoor"
-    - "OpenDrawer"
-    - "CloseDrawer"
-    - "TurnOnStove"
-    - "TurnOffStove"
-    - "TurnOnSinkFaucet"
-    - "CoffeePressButton"
+    - PickPlaceCounterToStove
+    - PickPlaceCounterToCabinet
+    - OpenDrawer
+    - CloseFridge
+    - SlideDishwasherRack
+    - TurnOffStove
+    - PickPlaceSinkToCounter
 
 experiments:
   e0:
