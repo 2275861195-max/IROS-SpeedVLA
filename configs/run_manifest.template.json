@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": null,
+  "stage": null,
+  "benchmark": null,
+  "policy": null,
+  "checkpoint": {
+    "id": null,
+    "revision": null,
+    "sha256": null
+  },
+  "code": {
+    "repository_commit": null,
+    "upstream_commits": {},
+    "method_configs": {},
+    "private_lm_sha256": null
+  },
+  "environment": {
+    "python": null,
+    "pip_freeze_path": null,
+    "gpu": null,
+    "driver": null,
+    "cuda": null,
+    "simulator": null,
+    "simulator_version": null,
+    "renderer": null
+  },
+  "execution": {
+    "control_hz": null,
+    "chunk_horizon": null,
+    "native_rows": null,
+    "action_schema": null,
+    "translation_unit_m": null,
+    "arm_command_limits": null,
+    "gripper_sign": null,
+    "gripper_windows": null,
+    "settle_steps": null,
+    "episode_limit_protocol": null,
+    "seed_protocol": null
+  },
+  "scope_csv": "scope.csv",
+  "scope_sha256": null,
+  "planned_methods_file": "planned_methods.txt",
+  "archives": [],
+  "trace_schema": "response-v2",
+  "unavailable_fields": [],
+  "commands": [],
+  "notes": "Fill all applicable fields before running. Null means unknown, not verified. Keep privately."
+}
