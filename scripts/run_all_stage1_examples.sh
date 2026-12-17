@@ -36,14 +36,14 @@ echo "=== [2] RoboCasa + GR00T (requires Isaac-GR00T server on 127.0.0.1:5555) =
 # python scripts/check_env.py --target robocasa --test-rollback --groot-port 5555
 
 # 2b. Step 0: Screen Atomic-Seen tasks at Native 1x (keep only SR >= 65%)
-# for task in OpenSingleDoor CloseSingleDoor OpenDrawer PnPCounterToCab TurnOnStove CoffeePressButton; do
+# for task in OpenDrawer CloseSingleDoor OpenDrawer PickPlaceCounterToCabinet TurnOffStove CoffeePressButton; do
 #   python scripts/run_stage1.py --benchmark robocasa --policy groot --exp screen \
 #     --task-name "$task" --init-start 0 --init-end 14 --port 5555 --output-dir "$OUT/robocasa_screen"
 # done
 
 # 2c. Run E0/E1/E2/E3 on the screened high-baseline RoboCasa tasks
 # python scripts/run_stage1.py --benchmark robocasa --policy groot --exp e1 \
-#   --task-name OpenSingleDoor --init-start 0 --init-end 14 --speed 3.0 --port 5555 --output-dir "$OUT/robocasa_e1"
+#   --task-name OpenDrawer --init-start 0 --init-end 14 --speed 3.0 --port 5555 --output-dir "$OUT/robocasa_e1"
 
 echo "=== [3] Generate Markdown & CSV summary tables ==="
 python scripts/summarize_results.py --input-dir "$OUT" --output-md "$OUT/SUMMARY.md" --output-csv "$OUT/SUMMARY.csv"
