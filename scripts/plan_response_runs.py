@@ -7,8 +7,8 @@ import yaml
 
 BASE = ["native","uniform@3","fw11@2","fw11@2.5","fw11@3","fw11@4"]
 PREDICTIVE = ["native","uniform@3","fw11@3","predictive1@3","predictive@3"]
-# Historical native/FW-11 results are reused after provenance audit.
-MODULES = ["tve@2/3","tve@3/2","predictive@3","tve_predictive@2/3","tve_predictive@3/2"]
+# Historical native/FW-11/TVE results are reused after provenance audit.
+MODULES = ["predictive1@3","predictive@3","tve_predictive@2/3","tve_predictive@3/2"]
 
 
 def main():
@@ -19,6 +19,7 @@ def main():
     p.add_argument("--key", type=int, default=None, help="match audited historical seed key")
     p.add_argument("--inits", default=None, help="override only with predeclared common archive-matched starts")
     p.add_argument("--include-controls", action="store_true", help="for module phases only; explicit missing-baseline rerun")
+    p.add_argument("--methods", nargs="+", default=None, help="explicit agreed method subset; include TVE-only only for missing archive controls")
     p.add_argument("--scope-out",type=Path,default=None,help="write exact planned episode keys for result audit")
     a = p.parse_args()
     config = yaml.safe_load((Path(__file__).resolve().parent.parent/"configs/representative_tasks.yaml").read_text())["libero"]
@@ -26,10 +27,14 @@ def main():
     module = a.phase.startswith("module-")
     dev = pilot or a.phase.endswith("-dev") or a.phase=="module-pilot"
     methods = MODULES if module else PREDICTIVE if a.phase.startswith("predictive-") else BASE
+    if a.methods is not None:
+        if not module or len(set(a.methods))!=len(a.methods):
+            p.error("--methods requires a module phase and unique names")
+        methods = a.methods
     if a.include_controls:
         if not module:
             p.error("--include-controls is only for module phases")
-        methods = ["native","fw11@2","fw11@2.5","fw11@3"] + methods
+        methods = list(dict.fromkeys(["native","fw11@2","fw11@2.5","fw11@3","tve@2/3","tve@3/2"] + methods))
     split = config["dev" if dev else "test"]
     # The historical main table uses key 0. Confirm is disjoint by init.
     key = a.key if a.key is not None else (0 if module else split["key"])
