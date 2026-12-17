@@ -1,6 +1,6 @@
 # 博士生当前任务：先验证新模块，再做新 Benchmark（优先执行）
 
-**更新：以 [BENCHMARK_SCOPE.md](BENCHMARK_SCOPE.md) 和根 README 为最新执行口径。此前 TVE 已有实验，按原始记录审核后复用；默认四个新增方法（含单步消融），四任务 pilot 共 160 局；新增 CALVIN 代表序列泛化。不再默认重跑 TVE-only。**
+**更新：以 [BENCHMARK_SCOPE.md](BENCHMARK_SCOPE.md) 和根 README 为最新执行口径。此前 TVE 已有实验，按原始记录审核后复用；默认四个新增方法（含单步消融），四任务 pilot 共 160 局；CALVIN 代表序列仅为可选储备。不再默认重跑 TVE-only。**
 
 本页原为任务指令，优先于旧 P0–P4 手册中的重复采集、TVE 默认关闭等安排。我们已有 LIBERO 上 π0.5 和 Fast-WAM 的 FW-11 实验资产；不默认再做 480 局旧 baseline，也不默认全跑 40 tasks。新代码没有真实策略效果证据，第一优先级是验证新模块本身。
 
@@ -57,4 +57,4 @@ LIBERO 新模块结果得到后再扩大；准备官方环境/权重可并行，
 RoboCasa 是不同 controller/action space，不能把 LIBERO 的 7D delta / 0.05m / 11 rows 直接复制。验证 12D schema、分离 arm 与 base/torso/mode、按物理夹爪响应校准窗口、确保其他通道保持官方协议。当前组合接口仅 LIBERO 7D；RoboCasa runner 与真实适配尚待实现/核实。先 OpenDrawer + 普通搬运任务做小样本 smoke，再进入七任务筛选与正式评测。
 
 ## 3. 最终比较
-四组：π0.5-LIBERO、Fast-WAM-LIBERO、π0.5-RoboCasa365、GR00T-RoboCasa365。报告各组方法相对其自身 native/FW 的变化及速度–成功率前沿，不直接比较不同任务的绝对 SR。新模块必须在已有环境真实验证后才能主张跨环境泛化。若旧基线来源、私有 LM 或新环境适配不完整，写明阻碍，不生成虚假结果。CALVIN 为第三个计划 benchmark，按 BENCHMARK_SCOPE.md 的代表序列协议执行；BiGym 后置可选。
+四组：π0.5-LIBERO、Fast-WAM-LIBERO、π0.5-RoboCasa365、GR00T-RoboCasa365。报告各组方法相对其自身 native/FW 的变化及速度–成功率前沿，不直接比较不同任务的绝对 SR。新模块必须在已有环境真实验证后才能主张跨环境泛化。若旧基线来源、私有 LM 或新环境适配不完整，写明阻碍，不生成虚假结果。CALVIN 与 BiGym 均为可选储备，不属于当前必跑任务。
