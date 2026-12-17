@@ -35,7 +35,7 @@ robocasa365:
 calvin:
   protocol: ABC_to_D
   policy: RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT
-  status: proposed_extension_adapter_pending
+  status: optional_not_assigned_adapter_pending
   representative_first_subtasks:
     - lift_red_block_table
     - open_drawer
