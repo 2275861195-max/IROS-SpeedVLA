@@ -13,7 +13,7 @@ from .retimer import Retimer
 from .tve import TVE
 
 LIBERO_WINDOWS = Path(__file__).resolve().parent / 'windows_libero.json'
-NAMES = ('native', 'uniform', 'fw11', 'pcr', 'tve')
+NAMES = ('native', 'uniform', 'fw11', 'pcr', 'tve', 'predictive1', 'predictive')
 
 
 def parse(method):
@@ -53,6 +53,10 @@ def make_retimer(method, native_rows=5, windows=None, tve=None, **kw):
         if windows is None:
             w = json.loads(LIBERO_WINDOWS.read_text())['levels']['1.0']; windows = w['W_close'], w['W_open']
         return Retimer('pcr', s, W_close=windows[0], W_open=windows[1], **kw)
+    if name in ('predictive1', 'predictive'):
+        from .predictive_controller import PredictiveController
+        return Retimer('pcr', s, W_close=11, W_open=11,
+                       response=PredictiveController(horizon=1 if name == 'predictive1' else 4), **kw)
     if name == 'fw11':
         return Retimer('pcr', s, W_close=11, W_open=11, **kw)
     close, open_ = windows or (11, 11)
