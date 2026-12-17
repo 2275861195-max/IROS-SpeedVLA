@@ -5,6 +5,8 @@
   fw11@3            module 1: 3 rows per step, native speed for 11 rows after every executed gripper flip
   pcr@3             the same with windows of your own (default 7 rows after closing, 11 after opening: medians of the LIBERO bench)
   tve@2/3           module 1 + module 2 without training: 2x while the gripper is open, 3x while it is closed (windows 11 / 11)
+  tve_predictive@2/3  FW-11 + fixed TVE + multi-step predictive reconstruction
+  tve_predictive1@2/3  same with prediction horizon 1
   tve@m.json:0.01   module 1 + module 2 with a trained model file and cost 0.01 (success probability per second)"""
 import json
 from pathlib import Path
@@ -13,7 +15,7 @@ from .retimer import Retimer
 from .tve import TVE
 
 LIBERO_WINDOWS = Path(__file__).resolve().parent / 'windows_libero.json'
-NAMES = ('native', 'uniform', 'fw11', 'pcr', 'tve', 'predictive1', 'predictive')
+NAMES = ('native', 'uniform', 'fw11', 'pcr', 'tve', 'predictive1', 'predictive', 'tve_predictive1', 'tve_predictive')
 
 
 def parse(method):
@@ -25,9 +27,11 @@ def parse(method):
         if speed not in ('', '1'):
             raise ValueError('native has no speed')
         return name, 1.0
-    if name == 'tve':
+    if name in ('tve', 'tve_predictive1', 'tve_predictive'):
         path, colon, cost = speed.rpartition(':')
         if colon and path.endswith('.json'):
+            if name != 'tve':
+                raise ValueError('combined predictive candidate requires fixed OPEN/CLOSED rates')
             return name, (path, float(cost))
         a, slash, b = speed.partition('/')
         if not slash or min(float(a), float(b)) < 1:
@@ -60,6 +64,10 @@ def make_retimer(method, native_rows=5, windows=None, tve=None, **kw):
     if name == 'fw11':
         return Retimer('pcr', s, W_close=11, W_open=11, **kw)
     close, open_ = windows or (11, 11)
+    if name in ('tve_predictive1', 'tve_predictive'):
+        from .predictive_controller import PredictiveController
+        return Retimer('pcr', 1.0, W_close=close, W_open=open_, tve=TVE(*s),
+                       response=PredictiveController(horizon=1 if name == 'tve_predictive1' else 4), **kw)
     if tve is None:
         tve = TVE(model=json.loads(Path(s[0]).read_text()), cost=s[1]) if isinstance(s[0], str) else TVE(*s)
     return Retimer('pcr', 1.0, W_close=close, W_open=open_, tve=tve, **kw)
