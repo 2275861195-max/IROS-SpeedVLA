@@ -75,6 +75,7 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
         state = physical_state(obs['robot0_eef_pos'], obs['robot0_eef_quat'], env.robots[0].controller.goal_pos, _width(obs), _width(last)) \
             if hand and retimer.decision_due else None
         before = np.asarray(obs['robot0_eef_pos'], dtype=float).copy() if response is not None or detailed else None
+        quat_before = np.asarray(obs['robot0_eef_quat'], dtype=float).copy() if response is not None or detailed else None
         if detailed:
             theta_before = response.model.theta.tolist() if response is not None and response.model.theta is not None else None
             history_before = [v.tolist() for v in response.model.history] if response is not None else []
@@ -89,7 +90,11 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
         retimer.executed(r.action[-1])
         t_fit = time.perf_counter() if detailed else 0.
         if response is not None:
-            response.observe(r.action, before, obs['robot0_eef_pos'])
+            response.observe(
+                r.action, before, obs['robot0_eef_pos'],
+                quat_before=quat_before, quat_after=obs['robot0_eef_quat'],
+                in_window=(r.u1 - r.u0 <= 1.0 + 1e-9),
+            )
         if detailed:
             fit_s = time.perf_counter()-t_fit
             nominal = response.last_nominal if response is not None else r.action
@@ -98,9 +103,11 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
                 row=r.row, query_started=bool(r.query), theta_before=theta_before, history_before=history_before,
                 applied_arm=np.clip(r.action[:6], -4., 4.).tolist(),
                 pos_before=before.tolist(), pos_after=np.asarray(obs['robot0_eef_pos']).tolist(),
+                quat_before=quat_before.tolist(), quat_after=np.asarray(obs['robot0_eef_quat']).tolist(),
                 gripper_opening=_width(obs), plan_seconds=plan_s, fit_seconds=fit_s, env_seconds=env_s,
                 optimizer=dict(response.last) if response is not None else None,
-                model=dict(response.model.diagnostics) if response is not None else None))
+                model=dict(response.model.diagnostics) if response is not None else None,
+                rot_model=dict(response.rot_model.diagnostics) if response is not None and hasattr(response, 'rot_model') else None))
         rows += r.u1 - r.u0
         steps += 1
         if trace is not None:

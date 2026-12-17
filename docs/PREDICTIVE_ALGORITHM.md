@@ -1,57 +1,38 @@
-# Predictive response-aware reconstruction (experimental implementation)
+# Predictive Response-Aware Reconstruction (Public Candidate)
 
 ## Research question and boundaries
-Physical execution response may fail to scale with source progression. At the same FW-11 schedule, can an identified controller-conditioned model and finite-horizon reconstruction recover physical motion better than the frozen retimer, fixed Lag Matching, or one-step compensation? This is a hypothesis, not a demonstrated result.
+Physical execution response does not scale linearly with action progression. Under the same gripper protection schedule (`FW-11`), can a causal second-order discrete response model (`ARX(1,2)`), explicit regime telemetry, and a scale-invariant finite-horizon convex QP match native-pace physical execution from the same chunk-initial physical state? This is an experimental hypothesis awaiting real-policy GPU verification.
 
-The original first-order estimator and separable one-step projection are retained as primitives/ablations. The new independent candidate is executable through the existing LIBERO 7D delta adapter. It does not include the unpublished private Lag Matching formula. A private nested comparison must still be integrated and verified against the supplied golden trace. Do not call the current candidate an exact upgrade of LM. Do not claim the method is novel merely because it uses ARX or QP.
+This public module is an independent candidate implementation. It does **not** include any unpublished private formula, uses **no** simulator rollback or future policy queries at deployment, and preserves all `FW-11` cursor, coverage, and gripper-window invariants.
 
-## M2: second-order online response identification
+## M2: Prior-Anchored `ARX(1,2)` Response Identification & Regime Telemetry
 
-Let c_t be the actual normalized translation command after the shared input limit and y_t=(p_after-p_before)/d_unit. The nominal position unit in the pinned LIBERO OSC adapter is 0.05 m; verify it before any new controller. Fit a shared scalar ARX(2,1):
+For a critically damped second-order operational-space controller (OSC) in normalized delta-command units (`0.05 m` translation, `0.5 rad` rotation on LIBERO), eliminating internal velocity yields the **exact** discrete recurrence:
+$$y_t = a\, y_{t-1} + b_0\, c_t + b_1\, c_{t-1}$$
+where $c_t \in \mathbb{R}^3$ is the applied normalized command (after the shared `[-4, 4]` input limit) and $y_t \in \mathbb{R}^3$ is the normalized displacement (`(p_after - p_before)/0.05` for translation; `quat_rel_rotvec(q_before, q_after, frame)/0.5` on $SO(3)$ for rotation).
 
-    y_t = a1*y_(t-1) + a2*y_(t-2) + b*c_t + epsilon_t.
+Key design invariants:
+- **Strict separation of saturation, contact, spikes, and dynamics shift**:
+  - Saturated steps (`|raw| >= limit`) and gripper protection windows (`u1 - u0 <= 1`) break only the 1-step free-motion fit link; they **never** discard the 48-sample historical buffer or valid `theta`.
+  - Every step logs four distinct diagnostic signals in `model.diagnostics`: `saturated`, `contact_suspected` (near-zero motion ratio `< 0.20` under non-trivial unsaturated prediction), `residual_spike` (`rel_err > 0.50`), and `dynamics_shift` (consistent non-zero gain ratio outside `[0.75, 1.35]`, indicating online adaptation is needed rather than shutdown).
+  - **Empirical residual gating is opt-in, not silently assumed**: `predictive@s` runs with `enable_gate=False` while logging the gate score and regime flags so GPU traces can verify which regimes truly require attenuation versus online update; `predictive_gated@s` enables residual attenuation as a controlled ablation.
+- **Independent $SO(3)$ rotation handling (never copied from translation)**:
+  - Translation (`0.05 m`) and rotation (`0.5 rad`) maintain separate `SecondOrderResponse` models, histories, and priors.
+  - Relative rotation is computed directly on $SO(3)$ (`quat_rel_rotvec`), supporting both world-frame left-multiplication (`q_after * conj(q_before)`, LIBERO/robosuite `OSC_POSE` convention) and body-frame right-multiplication (`conj(q_before) * q_after`).
+  - `rot_prior_theta` defaults to `None` (never blindly copies translation's prior). Default `predictive@s` compensates 3D translation while passively observing and fitting `rot_model` in traces; `predictive6d@s` activates decoupled 6-DoF compensation once rotation is independently identified or calibrated.
 
-A rolling window of 48 eligible samples, at least 12, estimates the three parameters via ridge regression; three translational axes share coefficients, with rank/condition measured on the unregularized data. Only already completed steps may update the fit. Reject unstable poles (spectral radius >=0.98), invalid gain, or excessive in-window residual; saturating samples reset identification. Until accepted, return the unmodified FW-11 command. Current constants are proposed development settings, not universally calibrated thresholds. An in-window residual is not independent validation. Compare on held-out command-response sequences versus a static calibrated model, first-order model, and command-only prediction. Log model validity and fallback rates; frequent fallback may invalidate this design. No direct identification of contact state is implemented.
+## M3: Strict Chunk-Start Native Reference & Scale-Invariant Convex QP
 
-## M3: lifted finite-horizon optimization
-
-At time t, form the nominal compressed translation sequence N=[n_t,...,n_(t+K-1)] using only the unconsumed current raw action chunk and the same source stride as FW-11. K<=4, stop at the current chunk boundary or first predicted executed gripper transition; include the triggering step only. K=1 is the one-step ablation. Future policy calls, simulator rollback and privileged future state are forbidden.
-
-Given the last two observed y values and estimated parameters, lift the recurrence:
-
-    Y = G C + D,     P = S Y,
-
-where C are candidate normalized commands, G is lower triangular from the impulse response, D is the free response of the measured history, and S is the cumulative sum matrix. The target is a causal approximation R=g_dc S N, where g_dc=b/(1-a1-a2). This is a steady-state proxy, not the true physical 1x trajectory or a guarantee of task intent. Evaluate its bias against separate native-reference oracle diagnostics before claiming it preserves native intent.
-
-Solve the strongly convex box-constrained problem:
-
-    min_C ||W^(1/2)(S(G C + D)-R)||_F^2
-        + lambda ||C-B||_F^2
-        + mu sum_i ||c_i-c_(i-1)||^2
-    s.t. -c_max <= C <= c_max
-         |C-B| <= delta_trust
-
-B is the commonly clipped baseline proposal (currently nominal FW-11; a private LM proposal may be tested later). W gives additional terminal weight; the previous executed command supplies the smoothness boundary. The latter is a penalty, not a hard slew-rate constraint. Projected gradient uses the spectral Lipschitz bound and checks the projected KKT residual; if it does not converge within the budget, execute the original baseline. Execute only the first optimized command; repeat after the next observation. No need for CEM or an external optimization package. Protected steps and unaccelerated fractional tails bypass candidate correction. Rotation and gripper remain the original command. Source cursor, coverage, and query schedule are never intentionally changed; episode trajectories/termination can differ.
+1. **Strict causal native-pace reference (identical initial state, no simulator rollback)**:
+   - At episode start and whenever exiting a `1x` gripper protection window (where actual physical velocity equals native-pace velocity), the virtual native-pace (`1x`) rollout state `(y_ref, c_ref)` is anchored to the **exact same measured physical state** `(model.last_y, model.last_c)` as the real robot.
+   - Across consecutive accelerated chunks and steps within a chunk, `(y_ref, c_ref)` advances strictly by rolling the already-generated raw source rows at `1x` pace through the same `ARX(1,2)` model (never overwritten with `3x/4x` accelerated velocity at chunk boundaries, so the QP cancels excess high-speed exit momentum instead of accumulating coasting drift), with zero simulator rollback.
+2. **Scale-invariant strongly convex QP**:
+   - Over up to $K \le 4$ future stride intervals inside the current chunk (stopping before the chunk boundary or protected steps after a predicted executed gripper transition), minimize:
+     $$\min_{C} \; \|W^{1/2}(S(GC + d) - S R)\|_F^2 + \lambda_{\text{eff}} \|C - B\|_F^2 + \mu_{\text{eff}} \|D C - b_0\|_F^2$$
+     subject to `-limit <= C <= limit` and optional step-0 jump bound `|C_0 - c_{prev}| <= max_jump`, with $\lambda_{\text{eff}} = \text{reg\_rel} \cdot \mathrm{tr}(H_{\text{track}})/K$ and $\mu_{\text{eff}} = \text{smooth\_rel} \cdot \mathrm{tr}(H_{\text{track}})/K$.
+   - Uses an exact closed-form interior solve first (`0` iterations), falling back to Nesterov-accelerated projected gradient (FISTA with adaptive restart) when box or jump constraints are active.
 
 ## Files and CLI
-- src/pcr/predictive_response.py: estimator, lifted response, solver.
-- src/pcr/predictive_controller.py: candidate state, suffix construction, fallback, after-step measurement.
-- src/pcr/retimer.py: optional hook before float32 cast, default None.
-- src/pcr/methods.py: predictive1@3 and predictive@3 use fixed FW-11.
-- src/pcr/adapters/libero.py: causal observation update.
-- tests/modules/test_predictive_response.py: synthetic invariants; run before real evaluation.
-
-Use docs/REPRESENTATIVE_TASKS.md for commands. This implementation is translation-only and currently LIBERO-specific. It is not a validated CALVIN, Fast-WAM official runner or RoboCasa adapter. Do not use 7D delta mapping on absolute poses or mobile base channels. Verify existing FW-11 golden tests and real controller units, compare nominal vs actual applied command, and confirm no changes on protected rows. The optimizer's numeric residual and actual latency must be measured; it is not yet established that it meets the control deadline.
-
-## Required ablations and next decision
-1. FW-11; privately verified fixed LM; independent predictive1; independent predictive4. Match schedule and limits.
-2. Fixed calibrated model versus online model, first-order versus second-order, terminal-only versus trajectory objective, horizon 1 versus 4. Freeze hyperparameters on development data. Current CLI exposes horizon ablation only; others need explicit controlled configuration before experiments.
-3. Baseline clipping/trust/smoothness alone versus full response term, to isolate benefit of prediction.
-4. If private LM outperforms the independent candidate, integrate its exact proposal under the same trust/response objective only after private golden parity; compare LM, LM+M2, LM+M3, full. Do not infer benefits from surrogate test scores.
-5. Evaluate common-start unconditional SR, speed–success Pareto, paired CI, control time, end-to-end time, solver iterations, fallbacks and response prediction error. If no improvement over the strong simple baseline, simplify rather than manufacture complexity.
-
-## CPU audit (2026-12-17)
-The exact Git blob of predictive_response.py (`feaddead260bf07d143eed21b9ec2af00f6190b8`) was copied to the local CPU environment and checked: causal fit, unexcited rejection, lifted-map vs direct recurrence, constrained QP and unstable-model fallback passed. Synthetic fitted coefficients were [0.5499901, -0.14999319, 0.59999712] for ground truth [0.55, -0.15, 0.60]; QP test projected KKT residual 9.87e-8. These are mathematical toy tests, not task results. Full repo pytest, two Retimer integration tests, actual runtime and private LM parity remain pending. The local environment could not resolve github.com to clone the repository.
-
-## Fixed TVE composition
-The opt-in methods `tve_predictive@OPEN/CLOSED` and `tve_predictive1@OPEN/CLOSED` share the same TVE decisions and gripper windows as `tve@OPEN/CLOSED` for a fixed raw chunk sequence. Preview uses the currently selected speed and current coverage, stopping at the executed gripper sign change. Fixed TVE only; learned TVE composition is not enabled. Closed-loop policy trajectories can diverge after modified actions, so actual episode cursor histories need not be identical. Added tests check equal cursor/window/sign/decisions on shared chunks at rates 2/3, 3/2 and 2.5/3; not yet executed. Main priority is [NEW_MODULE_FIRST.md](NEW_MODULE_FIRST.md).
+- `src/pcr/predictive_response.py`: `osc_arx12_prior`, `quat_rel_rotvec`, `SecondOrderResponse`, `response_map`, `roll_native_step`, `solve_preview`.
+- `src/pcr/predictive_controller.py`: `PredictiveController` (chunk-entry native reference, regime logging, opt-in gating, decoupled $SO(3)$ rotation).
+- `src/pcr/methods.py`: `predictive1@s` (`horizon=1`), `predictive@s` (`horizon=4`), `predictive_gated@s` (opt-in gate ablation), `predictive6d@s` (decoupled 6-DoF ablation), plus optional fixed-TVE combinations `tve_predictive1@O/C`, `tve_predictive@O/C`.

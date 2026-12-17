@@ -23,19 +23,22 @@ Counts below are *episode-method-configuration evaluations*, not action steps or
 
 | Batch | Where | Scope | New episodes |
 |---|---|---|---:|
-| A0 | LIBERO/pi0.5 | 1 task x 2 starts x 2 parity controls, then 2 tasks x 2 starts x 4 new methods | 4 + 16 = 20 |
-| A1 | LIBERO/pi0.5 | 4 tasks x 10 dev starts x 4 new methods | 160 |
-| A1-LM | LIBERO/pi0.5 | Same 40 starts, private LM@3 | 40 |
-| A2 | LIBERO/pi0.5 | 10 tasks x 20 independent starts x 4 high-condition methods (3 public + LM) | 800 |
-| A3 | LIBERO/pi0.5 | Same 200 starts x 3 extra speed conditions x 2 methods (Full, LM) | 1,200 |
-| A4 | LIBERO/pi0.5 | Optional remaining 30 tasks x 20 starts x 1 or 2 frozen Full operating points | 600 or 1,200; optional |
-| B0 | LIBERO/Fast-WAM | two tasks x two starts x 2 Full configurations | 8, plus parity |
-| B1 | LIBERO/Fast-WAM | same 10 tasks x 20 starts x 2 speed conditions x 2 methods (Full, LM) | 800 |
-| C0 | RoboCasa365 | native screen 7 tasks x 20 starts x 2 policies | 280 |
-| C1 | RoboCasa/pi0.5 | independent 30 starts x eligible task count T_pi x 11 method/config cells | 330 T_pi <= 2,310 |
-| C2 | RoboCasa/GR00T | independent 30 starts x eligible task count T_g x 11 cells | 330 T_g <= 2,310 |
+| A0 | LIBERO/pi0.5 | 1 task x 2 starts x 2 parity controls, then 2 tasks x 2 starts x 3 public methods (`predictive1@3`, `predictive@3`, `predictive@4`) | 4 + 12 = 16 |
+| A1 | LIBERO/pi0.5 | 4 tasks x 10 dev starts x 3 public methods (`predictive1@3`, `predictive@3`, `predictive@4`) | 120 |
+| A1-LM | LIBERO/pi0.5 | Same 40 dev starts x 2 speeds, private `LM@3` and `LM@4` (priority real-VLA check) | 80 |
+| A2 | LIBERO/pi0.5 | 10 tasks x 20 independent starts x 3–4 frozen methods (only after A1 gate passes) | 600–800 |
+| A3 | LIBERO/pi0.5 | Same 200 starts x extra speed conditions (2x, 2.5x, 4x) x frozen winners | 800–1,200 |
+| A4 | LIBERO/pi0.5 | Optional remaining 30 tasks x 20 starts x 1 or 2 frozen operating points | 600 or 1,200; optional |
+| B0 | LIBERO/Fast-WAM | two tasks x two starts x frozen candidate (only after A2) | 8, plus parity |
+| B1 | LIBERO/Fast-WAM | same 10 tasks x 20 starts x 2 speeds x frozen winners | 800 |
+| C0 | RoboCasa365 | native screen 7 tasks x 20 starts x 2 policies (only after A1/A2 freeze) | 280 |
+| C1 | RoboCasa/pi0.5 | independent 30 starts x eligible tasks T_pi x frozen methods (gated on C0) | up to 2,310 |
+| C2 | RoboCasa/GR00T | independent 30 starts x eligible tasks T_g x frozen methods (gated on C1) | up to 2,310 |
 
-Total planned A0–A3 + B1 + C0–C2: **up to 7,920 new episode-method evaluations** if all seven RoboCasa tasks qualify for both policies and every private LM cell is executed. This includes 20 pi0.5 canary/smoke episodes and excludes B0 (8 plus parity), optional A4, RoboCasa small port smoke/calibration, missing archived controls, external comparators and targeted extra model ablations. Do not reserve or launch the whole total upfront. A0+A1+A1-LM = 220 including smoke/parity, with only 200 in the actual first pilot. If LM is blocked, the public first pilot is 160, not 200.
+**Hard Gate Rule & Decoupling from Fixed TVE:**
+1. **A1 is a mandatory stop-and-review gate (120 public + 80 private LM = 200 episodes).** Do NOT launch A2, A3, B, or C until A1 real-policy $\pi_{0.5}$ results verify whether response compensation recovers SR and improves realized speed at 3× and 4×.
+2. **Decouple fixed TVE from the main candidate:** Because fixed-rate TVE (`tve@2/3` / `@3/2`) has small marginal headroom (~1.1–2.4 pp at matched speed), keep `tve@*` and `tve_predictive@*` as optional standalone ablations rather than binding them into the default `Full` method.
+3. **Per-suite reporting required:** `configs/representative_tasks.yaml` allocates 4 tasks to `libero_goal` and 2 tasks each to `libero_spatial`, `libero_object`, and `libero_10`. Always report per-suite SR/RS alongside the 10-task mean so `libero_goal` does not silently dominate aggregate scores.
 
 ## 2. Freeze the speed settings on development data
 

@@ -30,14 +30,14 @@ def summarize(t):
     for i,s in enumerate(steps):
         if s.get("theta_before") is None or len(s.get("history_before",[]))!=2:
             continue
-        a1,a2,b=s["theta_before"]
-        prev,prev2=map(np.asarray,s["history_before"])
+        a,b0,b1=s["theta_before"]
+        prev_y,prev_c=map(np.asarray,s["history_before"])
         for k in range(1,min(4,n-i)+1):
             j=i+k-1
-            pred=a1*prev+a2*prev2+b*c[j]
+            pred=a*prev_y+b0*c[j]+b1*prev_c
             err[k].append(float(np.sum((pred-y[j])**2)))
             baseline_err[k].append(float(np.sum((c[j]-y[j])**2)))
-            prev2,prev=prev,pred
+            prev_y,prev_c=pred,c[j]
     def pct(x,den):
         return 100*x/den if den else None
     response=t.get("response_counts") is not None

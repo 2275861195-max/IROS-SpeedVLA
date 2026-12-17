@@ -7,8 +7,9 @@ import yaml
 
 BASE = ["native","uniform@3","fw11@2","fw11@2.5","fw11@3","fw11@4"]
 PREDICTIVE = ["native","uniform@3","fw11@3","predictive1@3","predictive@3"]
-# Historical native/FW-11/TVE results are reused after provenance audit.
-MODULES = ["predictive1@3","predictive@3","tve_predictive@2/3","tve_predictive@3/2"]
+# Historical native/FW-11 results are reused after provenance audit.
+# Fixed TVE is decoupled by default (pass --include-tve or explicit --methods if needed).
+MODULES = ["predictive1@3","predictive@3","predictive@4"]
 
 
 def main():
