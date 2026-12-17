@@ -1,0 +1,66 @@
+# Stage 1 Minimal Zero-Training Diagnostic Config: LIBERO (pi0.5 & Fast-WAM)
+# Focus on non-saturated regimes: 3x/4x on FW-11 baseline, low-friction bottle (mu=0.5),
+# and tightened placement clearance (col1.15).
+
+benchmark: "libero"
+control_hz: 20.0
+executor_b_limit: 4.0
+gripper_windows:
+  close: 7
+  open: 11
+
+# Diagnostic task subsets (keep minimal first; expand to all 40 tasks once validated)
+subsets:
+  standard_pilot:
+    # 2 representative tasks per suite (8 tasks x 10 inits = 80 paired episodes per cell)
+    libero_spatial: [0, 3]
+    libero_object: [0, 5]
+    libero_goal: [2, 6]
+    libero_10: [0, 4]
+    init_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  friction_stress:
+    # Known wine bottle & mass/friction-sensitive boundary suite
+    libero_goal: [2, 6]
+    init_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    physics_perturbations:
+      - name: "default_mu2p0"
+        mass_scale: 40.0
+        pad_friction: 2.0
+      - name: "low_mu0p5"
+        mass_scale: 40.0
+        pad_friction: 0.5
+  clearance_stress:
+    libero_spatial: [0, 3]
+    libero_goal: [2, 6]
+    init_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    collision_scale: 1.15
+
+experiments:
+  e0:
+    speeds: [1.0, 2.0, 3.0, 4.0]
+    coverages: [5, 9]
+  e1_oracle:
+    # Compare B0 (baseline) vs E1a (SE3) vs E1-Oracle-B (pointwise) vs E1-Oracle-C (joint K-step chunk)
+    speeds: [3.0, 4.0]
+    use_gripper_window: true
+    oracle_b_gains: [0.3, 0.6]
+    oracle_c_candidates: 32
+    corridor_loose_m: 0.03
+    milestone_tight_m: 0.008
+    terminal_tight_m: 0.010
+  e2_transition:
+    # Strictly time-matched step vs trapezoid vs s-curve on friction/clearance subsets
+    base_speed: 3.0
+    ramp_steps: 4
+    compare_slow_ceiling: 1.5
+  e3_requery_fork:
+    # Counterfactual same-state fork from high-speed drifted intermediate states
+    speed: 3.0
+    default_coverage: 9
+    static_coverages: [3, 6, 9]
+    drift_thresholds_m: [0.015, 0.025]
+    max_forks_per_episode: 3
+  e4_composition:
+    # Combine only single-probe winners + measure intervention action coverage gap vs normal logs
+    knn_k: 5
+    save_failure_videos: 10

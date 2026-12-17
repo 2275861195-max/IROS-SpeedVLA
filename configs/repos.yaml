@@ -1,0 +1,47 @@
+# Verified upstream benchmark & policy repositories for IROS-SpeedVLA.
+# Managed via `bash scripts/setup_repos.sh` (do NOT commit upstream repos into git).
+
+benchmarks:
+  libero:
+    url: "https://github.com/Lifelong-Robot-Learning/LIBERO.git"
+    target_dir: "external/LIBERO"
+    notes: "MuJoCo 20 Hz OSC; Spatial/Object/Goal/Long 40 tasks."
+  robocasa:
+    url: "https://github.com/robocasa/robocasa.git"
+    target_dir: "external/robocasa"
+    notes: "MuJoCo 20 Hz PandaOmron 12-DoF (7-DoF arm OSC + 5-DoF mobile base/torso/mode)."
+  robocasa_leaderboard:
+    url: "https://github.com/robocasa-benchmark/leaderboard.git"
+    target_dir: "external/robocasa-leaderboard"
+    notes: "Official RoboCasa365 evaluation configs and splits (Atomic-Seen / Composite)."
+
+policies:
+  openpi:
+    url: "https://github.com/Physical-Intelligence/openpi.git"
+    target_dir: "external/openpi"
+    checkpoints:
+      pi05_libero: "gs://openpi-assets/checkpoints/pi05_libero"
+      pi05_libero_hf: "lerobot/pi05_libero_finetuned"
+    notes: "Frozen pi0.5 policy server (WebSocket openpi_client); H=10, native N=5 at 20 Hz."
+  fastwam:
+    url: "https://github.com/yuantianyuan01/FastWAM.git"
+    commit: "7faa71108368fbb3b6885649f112af607427a2d4"
+    target_dir: "external/FastWAM"
+    checkpoints:
+      libero_uncond: "yuanty/fastwam (libero_uncond_2cam224.pt)"
+      libero_idm: "yuanty/fastwam (libero_optional_idm_2cam224.pt)"
+    notes: "See legacy/fastwam_libero_ref/ for pinned sim_libero.yaml and commit metadata."
+  isaac_groot:
+    url: "https://github.com/NVIDIA/Isaac-GR00T.git"
+    target_dir: "external/Isaac-GR00T"
+    checkpoints:
+      groot_n1_7_base: "nvidia/GR00T-N1.7-3B"
+      groot_n1_5_robocasa_official: "robocasa/robocasa365_checkpoints"
+      groot_n1_5_atomic_seen: "huangmz21/gr00t-n1.5-robocasa-atomic-seen-180k"
+    notes: "Verify whether an official GR00T-N1.7 multi-task RoboCasa checkpoint is directly downloadable before running; fallback to official GR00T-N1.5 RoboCasa365."
+  robocasa_openpi:
+    url: "https://github.com/robocasa-benchmark/openpi.git"
+    target_dir: "external/robocasa-openpi"
+    checkpoints:
+      pi05_robocasa_official: "robocasa/robocasa365_checkpoints"
+    notes: "RoboCasa-compatible openpi fork for pi0.5 evaluation."

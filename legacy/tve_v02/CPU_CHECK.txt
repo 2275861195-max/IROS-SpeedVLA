@@ -1,0 +1,24 @@
+All checks passed!
+test_collect_fit_and_predict (test_tve2.Tests.test_collect_fit_and_predict) ... ok
+test_fixed_matches_original (test_tve2.Tests.test_fixed_matches_original) ... ok
+test_fork (test_tve2.Tests.test_fork) ... ok
+test_invalid (test_tve2.Tests.test_invalid) ... ok
+test_physical_sample (test_tve2.Tests.test_physical_sample) ... ok
+test_restart_and_cross_chunk (test_tve2.Tests.test_restart_and_cross_chunk) ... ok
+test_sensor_pair (test_tve2.Tests.test_sensor_pair) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.083s
+
+OK
+PASS e3slow row=0: 15 controls, 0 holds, 11.000000000000 source steps
+PASS e3hold4 row=0: 15 controls, 4 holds, 11.000000000000 source steps
+PASS e3fasthold7 row=0: 15 controls, 7 holds, 11.000000000000 source steps
+PASS e3slow row=3: 15 controls, 0 holds, 11.000000000000 source steps
+PASS e3hold4 row=3: 15 controls, 4 holds, 11.000000000000 source steps
+PASS e3fasthold7 row=3: 15 controls, 7 holds, 11.000000000000 source steps
+PASS e3slow row=6: 15 controls, 0 holds, 11.000000000000 source steps
+PASS e3hold4 row=6: 15 controls, 4 holds, 11.000000000000 source steps
+PASS e3fasthold7 row=6: 15 controls, 7 holds, 11.000000000000 source steps
+FW-11 matched: 80 episodes, 8743 steps, 267 outside-window decisions
+Syntax and configurations OK. Input dimensions: [23, 13, 36]

@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Upstream clones (managed by scripts/setup_repos.sh)
+external/LIBERO/
+external/openpi/
+external/FastWAM/
+external/robocasa/
+external/Isaac-GR00T/
+external/robocasa-openpi/
+external/robocasa-leaderboard/
+
+# Checkpoints, datasets, logs, videos
+checkpoints/
+datasets/
+runs/
+outputs/
+videos/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.mp4
+*.avi
+*.gif
+*.jsonl
+*.npz
+*.h5
+*.hdf5
+*.tar.gz
+*.zip

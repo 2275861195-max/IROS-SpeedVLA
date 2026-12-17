@@ -1,0 +1,51 @@
+# Stage 1 Minimal Zero-Training Diagnostic Config: RoboCasa (GR00T-N1.5/1.7 & pi0.5)
+# Step 0 MUST screen Atomic-Seen tasks at Native 1x and keep only tasks with SR >= 0.65.
+
+benchmark: "robocasa"
+control_hz: 20.0
+action_dim: 12   # 7-DoF arm OSC (pos3 + rot3 + grip1) + 5-DoF mobile base/torso/mode
+chunk_horizon: 16
+
+screening:
+  split: "atomic_seen"
+  min_native_sr: 0.65
+  episodes_per_task: 15
+  # Candidate diverse interaction categories (pick-place, doors, drawers, knobs/buttons, mobile)
+  candidate_tasks:
+    - "PnPCounterToCab"
+    - "PnPCabToCounter"
+    - "PnPCounterToSink"
+    - "PnPSinkToCounter"
+    - "OpenSingleDoor"
+    - "CloseSingleDoor"
+    - "OpenDrawer"
+    - "CloseDrawer"
+    - "TurnOnStove"
+    - "TurnOffStove"
+    - "TurnOnSinkFaucet"
+    - "CoffeePressButton"
+
+experiments:
+  e0:
+    speeds: [1.0, 2.0, 3.0]
+    include_fw11_control: true
+    episodes_per_task: 15
+  e1_oracle:
+    speeds: [2.0, 3.0]
+    oracle_b_gains: [0.3, 0.6]
+    oracle_c_candidates: 32
+    corridor_loose_m: 0.035
+    milestone_tight_m: 0.010
+    terminal_tight_m: 0.012
+  e2_transition:
+    base_speed: 3.0
+    ramp_steps: 4
+    compare_slow_ceiling: 1.5
+  e3_requery_fork:
+    speed: 3.0
+    static_coverages: [4, 8, 12]
+    drift_thresholds_m: [0.02, 0.035]
+    max_forks_per_episode: 3
+  e4_composition:
+    knn_k: 5
+    save_failure_videos: 15
