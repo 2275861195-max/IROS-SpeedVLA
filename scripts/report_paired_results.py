@@ -11,7 +11,7 @@ import numpy as np
 KEY = ("suite","task","init","key")
 
 
-def read(paths, methods):
+def read(paths, methods, scope=None):
     by = {m:{} for m in methods}
     for path in paths:
         with open(path, newline="") as f:
@@ -19,6 +19,8 @@ def read(paths, methods):
                 if r["method"] not in by:
                     continue
                 k = tuple(r[x] for x in KEY)
+                if scope is not None and k not in scope:
+                    continue
                 e = by[r["method"]]
                 if k in e:
                     raise ValueError("duplicate episode %s %s" % (r["method"], k))
@@ -42,7 +44,7 @@ def mean(rows, field):
     return float(np.mean(v)) if v and len(v)==len(rows) else None
 
 
-def compare(by, reference, boot=2000):
+def compare(by, reference, boot=2000, scope=None):
     common = sorted(set.intersection(*(set(e) for e in by.values())))
     if not common:
         raise ValueError("no all-method common starts: check archived seed/task coverage")
@@ -77,7 +79,7 @@ def compare(by, reference, boot=2000):
     for k in common:
         for m,e in by.items():
             pairs.append(dict(zip(KEY,k), method=m, **e[k]))
-    union=set.union(*(set(e) for e in by.values()))
+    union=scope if scope is not None else set.union(*(set(e) for e in by.values()))
     missing=[dict(zip(KEY,k),method=m) for m,e in by.items() for k in sorted(union-set(e))]
     return report,pairs,missing
 
@@ -97,18 +99,23 @@ def main():
     p.add_argument("--methods",nargs="+",required=True)
     p.add_argument("--reference",default="native")
     p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--expected-starts",type=int,required=True,help="predeclared count across selected tasks")
+    p.add_argument("--scope",type=Path,required=True,help="CSV of exact planned suite,task,init,key; excludes out-of-scope archive rows")
     a=p.parse_args()
     if a.reference not in a.methods or len(set(a.methods))!=len(a.methods):
         p.error("reference must occur once in methods")
     a.out.mkdir(parents=True,exist_ok=True)
-    report,pairs,missing=compare(read(a.csv,a.methods),a.reference)
+    with a.scope.open(newline="") as f:
+        raw_scope=[tuple(r[x] for x in KEY) for r in csv.DictReader(f)]
+    scope=set(raw_scope)
+    if not scope or len(scope)!=len(raw_scope):
+        p.error("scope must contain unique planned starts")
+    report,pairs,missing=compare(read(a.csv,a.methods,scope),a.reference,scope=scope)
     write_csv(a.out/"summary.csv",report)
     write_csv(a.out/"paired_episodes.csv",pairs)
     write_csv(a.out/"missing_pairs.csv",missing,list(KEY)+["method"])
     observed=report[0]["common_starts"]
-    status=dict(reference=a.reference,expected_starts=a.expected_starts,common_starts=observed,
-                missing_pairs=len(missing),complete=observed==a.expected_starts and not missing)
+    status=dict(reference=a.reference,expected_starts=len(scope),common_starts=observed,
+                missing_pairs=len(missing),complete=observed==len(scope) and not missing)
     (a.out/"audit.json").write_text(json.dumps(status,indent=2))
     print(json.dumps(status,indent=2))
     if not status["complete"]:
