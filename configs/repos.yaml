@@ -8,6 +8,7 @@ benchmarks:
     notes: "MuJoCo 20 Hz OSC; Spatial/Object/Goal/Long 40 tasks."
   robocasa:
     url: "https://github.com/robocasa/robocasa.git"
+    commit: "f970a0aac4675a7e97ed5771cade4ade7044b2af"
     target_dir: "external/robocasa"
     notes: "MuJoCo 20 Hz PandaOmron 12-DoF (7-DoF arm OSC + 5-DoF mobile base/torso/mode)."
   robocasa_leaderboard:
@@ -32,16 +33,18 @@ policies:
       libero_idm: "yuanty/fastwam (libero_optional_idm_2cam224.pt)"
     notes: "See legacy/fastwam_libero_ref/ for pinned sim_libero.yaml and commit metadata."
   isaac_groot:
-    url: "https://github.com/NVIDIA/Isaac-GR00T.git"
-    target_dir: "external/Isaac-GR00T"
+    url: "https://github.com/robocasa-benchmark/Isaac-GR00T.git"
+    commit: "9d7d7a9eb7ad30bd8ce30448d9ab53a918b45b10"
+    target_dir: "external/robocasa-groot"
     checkpoints:
       groot_n1_7_base: "nvidia/GR00T-N1.7-3B"
-      groot_n1_5_robocasa_official: "robocasa/robocasa365_checkpoints"
+      groot_n1_5_robocasa_official: "robocasa/robocasa365_checkpoints/gr00t_n1-5/multitask_learning/checkpoint-120000"
       groot_n1_5_atomic_seen: "huangmz21/gr00t-n1.5-robocasa-atomic-seen-180k"
     notes: "Verify whether an official GR00T-N1.7 multi-task RoboCasa checkpoint is directly downloadable before running; fallback to official GR00T-N1.5 RoboCasa365."
   robocasa_openpi:
     url: "https://github.com/robocasa-benchmark/openpi.git"
+    commit: "ca4c6d710db75e276bc7c866a57bd7e4aee5b6e8"
     target_dir: "external/robocasa-openpi"
     checkpoints:
-      pi05_robocasa_official: "robocasa/robocasa365_checkpoints"
+      pi05_robocasa_official: "robocasa/robocasa365_checkpoints/pi05_pretrain_human300/multitask_learning/75000"
     notes: "RoboCasa-compatible openpi fork for pi0.5 evaluation."
