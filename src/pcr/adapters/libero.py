@@ -9,6 +9,7 @@
 import hashlib
 import math
 import os
+import time
 
 import numpy as np
 
@@ -53,8 +54,12 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
         if done:
             raise RuntimeError('success during settling')
     rows, steps, done, hand = 0.0, 0, False, retimer.tve is not None and retimer.tve.needs_physical
+    response = getattr(retimer, 'response', None)
+    detailed = trace is not None and trace.get('detailed', False)
     if trace is not None:
         trace.update(chunks=[], states=[])
+    if detailed:
+        trace['steps'] = []
     while steps < MAX_STEPS[suite] and not done:
         if retimer.needs_query():
             chunk = get_chunk(obs, retimer.chunks)
@@ -63,12 +68,26 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
                 trace['chunks'].append(_digest(chunk))
         state = physical_state(obs['robot0_eef_pos'], obs['robot0_eef_quat'], env.robots[0].controller.goal_pos, _width(obs), _width(last)) \
             if hand and retimer.decision_due else None
+        before = np.asarray(obs['robot0_eef_pos'], dtype=float).copy() if response is not None or detailed else None
+        t_plan = time.perf_counter() if detailed else 0.
         r = retimer.step(state)
+        plan_s = time.perf_counter()-t_plan if detailed else 0.
         last = obs
         obs, _, done, _ = env.step(r.action.tolist())
         retimer.executed(r.action[-1])
-        if retimer.response is not None:
-            retimer.response.observe(r.action, last['robot0_eef_pos'], obs['robot0_eef_pos'])
+        t_fit = time.perf_counter() if detailed else 0.
+        if response is not None:
+            response.observe(r.action, before, obs['robot0_eef_pos'])
+        if detailed:
+            fit_s = time.perf_counter()-t_fit
+            nominal = response.last_nominal if response is not None else r.action
+            trace['steps'].append(dict(step=steps, chunk=retimer.chunks-1, u0=r.u0, u1=r.u1,
+                nominal=nominal.tolist(), sent=r.action.tolist(),
+                applied_arm=np.clip(r.action[:6], -4., 4.).tolist(),
+                pos_before=before.tolist(), pos_after=np.asarray(obs['robot0_eef_pos']).tolist(),
+                gripper_opening=_width(obs), plan_seconds=plan_s, fit_seconds=fit_s,
+                optimizer=dict(response.last) if response is not None else None,
+                model=dict(response.model.diagnostics) if response is not None else None))
         rows += r.u1 - r.u0
         steps += 1
         if trace is not None:
