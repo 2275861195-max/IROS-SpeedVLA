@@ -49,3 +49,7 @@ videos/
 *.hdf5
 *.tar.gz
 *.zip
+
+# Local environment / benchmark installation
+.venvs/
+.venv/
