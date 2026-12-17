@@ -1,6 +1,8 @@
 # 博士生当前任务：先验证新模块，再做新 Benchmark（优先执行）
 
-本页是最新任务指令，优先于旧 P0–P4 手册中的重复采集、TVE 默认关闭等安排。我们已有 LIBERO 上 π0.5 和 Fast-WAM 的 FW-11 实验资产；不默认再做 480 局旧 baseline，也不默认全跑 40 tasks。新代码没有真实策略效果证据，第一优先级是验证新模块本身。
+**更新：以 [BENCHMARK_SCOPE.md](BENCHMARK_SCOPE.md) 和根 README 为最新执行口径。此前 TVE 已有实验，按原始记录审核后复用；默认四个新增方法（含单步消融），四任务 pilot 共 160 局；新增 CALVIN 代表序列泛化。不再默认重跑 TVE-only。**
+
+本页原为任务指令，优先于旧 P0–P4 手册中的重复采集、TVE 默认关闭等安排。我们已有 LIBERO 上 π0.5 和 Fast-WAM 的 FW-11 实验资产；不默认再做 480 局旧 baseline，也不默认全跑 40 tasks。新代码没有真实策略效果证据，第一优先级是验证新模块本身。
 
 ## 0. 只做必要验收
 
@@ -12,7 +14,7 @@
 - 如果原历史 seed key=0，下面的默认命令可用；否则按实际 seed 修改 --key 或 seed 实现，记录变更。不要因为复用数据而改变冻结 policy 或控制器。
 
 ## 1. 第一优先级：LIBERO 新模块验证
-固定 10 个代表任务（configs/representative_tasks.yaml），先 π0.5，再复用原 Fast-WAM runner。开发 init 0–9；确认 init 10–19（与开发互斥，默认历史 key0；按已审核的共同历史起点预先冻结）。每个阶段 100 starts/policy。只跑新增方法；历史 Native、Uniform、FW-11 按条件匹配复用。
+先四任务 pilot，再固定 10 个代表任务（configs/representative_tasks.yaml），先 π0.5，再复用原 Fast-WAM runner。开发 init 0–9；确认 init 10–19（与开发互斥，默认历史 key0；按已审核的共同历史起点预先冻结）。每个阶段 100 starts/policy。只跑新增方法；历史 Native、Uniform、FW-11 按条件匹配复用。
 
 | 方法 | 作用 |
 |---|---|
@@ -31,7 +33,7 @@ TVE 当前没有学习权重，这一轮固定倍率版不需要训练。学习�
 先跑两个起点 smoke：
 ```bash
 python -m pytest tests/modules/test_predictive_response.py -q
-python scripts/run_libero.py --methods tve@2/3 tve@3/2 predictive@3 tve_predictive@2/3 tve_predictive@3/2 --suites libero_goal --tasks 2 --inits 0-1 --seeded --key 0 --out runs/new_module_smoke.csv --trace-dir runs/new_module_smoke_trace
+python scripts/run_libero.py --methods predictive1@3 predictive@3 tve_predictive@2/3 tve_predictive@3/2 --suites libero_goal --tasks 2 --inits 0-1 --seeded --key 0 --out runs/new_module_smoke.csv --trace-dir runs/new_module_smoke_trace
 ```
 确认 trace 中保护步不改动作、TVE 速率和源跨度正确、预测实际启用而非持续 fallback、时间开销可接受，再生成：
 ```bash
@@ -42,7 +44,7 @@ python scripts/plan_response_runs.py --phase module-confirm --out runs/module_co
 # 审核开发结果并冻结参数之后才运行：
 bash runs/module_confirm.sh
 ```
-默认每阶段 5 methods × 10 tasks × 10 starts = 500 新局；没有旧 baseline 方法。若某些旧配对记录缺失，优先用 run_libero.py 只补对应 task/init/method；--include-controls 是明确授权整批补齐控制组的备选，不默认打开。不要用独立数据调 confirm 参数。可先以 2 个任务 smoke，再跑十任务；确认集若证据不够再扩到预先声明的 20–29，前提是对应控制组存在或补齐。
+默认每阶段 4 methods × 10 tasks × 10 starts = 400 新局；没有旧 baseline 方法。若某些旧配对记录缺失，优先用 run_libero.py 只补对应 task/init/method；--include-controls 是明确授权整批补齐控制组的备选，不默认打开。不要用独立数据调 confirm 参数。可先以 2 个任务 smoke，再跑十任务；确认集若证据不够再扩到预先声明的 20–29，前提是对应控制组存在或补齐。
 
 ### Fast-WAM
 已有历史 FW-11 和 native 数据同样复用。使用原实验的 pinned runner/checkpoint、H/N、noise protocol 和 task/init。先用同一 2-task smoke 验证新的组合接口，接入确认后用相同十任务开发/确认。当前 run_libero.py 是 π0.5 server 专用，不应冒充 Fast-WAM runner；已有 Fast-WAM runner 需由博士生或仓库维护者接入 Retimer / after-step observe。7D delta、位置单位、gripper sign、限幅全部校准后才能启用。若暂未接通，先交付 π0.5 结果和明确 blocker。
@@ -55,4 +57,4 @@ LIBERO 新模块结果得到后再扩大；准备官方环境/权重可并行，
 RoboCasa 是不同 controller/action space，不能把 LIBERO 的 7D delta / 0.05m / 11 rows 直接复制。验证 12D schema、分离 arm 与 base/torso/mode、按物理夹爪响应校准窗口、确保其他通道保持官方协议。当前组合接口仅 LIBERO 7D；RoboCasa runner 与真实适配尚待实现/核实。先 OpenDrawer + 普通搬运任务做小样本 smoke，再进入七任务筛选与正式评测。
 
 ## 3. 最终比较
-四组：π0.5-LIBERO、Fast-WAM-LIBERO、π0.5-RoboCasa365、GR00T-RoboCasa365。报告各组方法相对其自身 native/FW 的变化及速度–成功率前沿，不直接比较不同任务的绝对 SR。新模块必须在已有环境真实验证后才能主张跨环境泛化。若旧基线来源、私有 LM 或新环境适配不完整，写明阻碍，不生成虚假结果。CALVIN/BiGym 后置，不是本轮必跑。
+四组：π0.5-LIBERO、Fast-WAM-LIBERO、π0.5-RoboCasa365、GR00T-RoboCasa365。报告各组方法相对其自身 native/FW 的变化及速度–成功率前沿，不直接比较不同任务的绝对 SR。新模块必须在已有环境真实验证后才能主张跨环境泛化。若旧基线来源、私有 LM 或新环境适配不完整，写明阻碍，不生成虚假结果。CALVIN 为第三个计划 benchmark，按 BENCHMARK_SCOPE.md 的代表序列协议执行；BiGym 后置可选。
