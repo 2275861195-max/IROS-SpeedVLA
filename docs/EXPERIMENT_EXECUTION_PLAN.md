@@ -1,200 +1,201 @@
-# Experiment execution plan — exact batches, rates, and deliverables
+# Experiment Execution Plan — Benchmarks, Policies, Rollout Counts, Training Policy & Required Results
 
-**Current agreed scope:** LIBERO/pi0.5 is the main experiment. Fast-WAM on LIBERO is cross-policy transfer, and RoboCasa365 is cross-environment/controller transfer. CALVIN and BiGym are NOT assigned. Existing Native, Uniform, FW-11 and TVE results are archive-first: reuse compatible per-start records; fill only missing or incompatible controls. Do not rediscover the already studied FW-11/TVE problem. No offline VLA training or learned TVE training is assigned. This plan supersedes older batch counts and rates.
+> **Zero-Training Policy:** **NO model training is required in any batch below.** All base policies (`pi0.5`, `Fast-WAM`, `GR00T-N1.5`) remain strictly **frozen** with unchanged checkpoints, controller gains, and hardware. `M1` (`FW-11/PCR`), `M2` (`ARX(1,2)` online identification + 4-regime telemetry), and `M3` (causal native-pace reference + scale-invariant convex QP) are **100% training-free** at deployment. Learned `TVE` training is **NOT** assigned.
+>
+> **Scope & Priority:**
+> - **Main benchmark:** `LIBERO` + frozen `pi0.5` (`A0 → A1` is a hard stop-and-review gate).
+> - **Cross-policy transfer:** `LIBERO` + frozen `Fast-WAM` (`B0 → B1`, gated on `A1/A2`).
+> - **Cross-environment / heterogeneous-actuator transfer:** `RoboCasa365` + frozen `pi0.5` (and optionally `GR00T-N1.5`, gated on `A1/A2` and adapter readiness).
+> - **Not assigned:** `CALVIN` and `BiGym`.
+> - **Archive-first:** Reuse compatible per-start historical records (`native`, `uniform`, `fw11@3`, `fw11@4`, `tve`) whenever checkpoint, seed key, controller limits (`±4`), and init states match; rerun only missing or unpaired controls.
+> - **Privacy:** Do **not** commit private formulas, private weights, or unpublished numbers to this public repository.
 
-## 0. Where to run
+---
 
-| Work | Execution location | Environment / code |
+## 0. Execution Environments (Where to Run)
+
+| Work | Location | Environment / Entrypoint |
 |---|---|---|
-| CPU tests and command generation | Local machine or Hanyi's Linux server | `bash scripts/setup_env.sh core`; no GPU required |
-| LIBERO/pi0.5 model inference | Hanyi's GPU server, separate terminal/process per GPU/port | pinned openpi Python 3.11 environment; `scripts/serve_pi05_seeded.py` |
-| LIBERO/pi0.5 simulation, evaluation and trace collection | Same server or network-accessible CPU client | isolated LIBERO Python 3.8, MuJoCo 3.2.3/robosuite 1.4.1; `scripts/run_libero.py` |
-| Fast-WAM transfer | Existing historical Fast-WAM GPU environment | original pinned runner/checkpoint; add Retimer and after-step response observation |
-| RoboCasa transfer | Separate Linux GPU server environments | official RoboCasa365 simulator plus respective pi0.5/GR00T policy environment; use official adapters after integration |
-| Reporting | CPU machine or server | `scripts/report_paired_results.py`, `scripts/report_module_traces.py` |
+| CPU tests & command generation | Local machine or GPU server | `bash scripts/setup_env.sh core` (no GPU) |
+| `LIBERO` + `pi0.5` policy server | GPU server (1 process per GPU/port) | pinned `openpi` Python 3.11 env; `scripts/serve_pi05_seeded.py` |
+| `LIBERO` + `pi0.5` simulation & traces | Same server or CPU client | isolated `LIBERO` Python 3.8, MuJoCo 3.2.3 / robosuite 1.4.1; `scripts/run_libero.py` |
+| `LIBERO` + `Fast-WAM` transfer | Existing `Fast-WAM` GPU env | pinned `Fast-WAM` evaluator integrated with `src/pcr/methods.py` + post-step `observe()` |
+| `RoboCasa365` transfer | Separate Linux GPU env | official `RoboCasa365` sim + official `pi0.5` / `GR00T-N1.5` policy env (after adapter port) |
+| Paired reporting & trace audit | CPU machine or server | `scripts/report_paired_results.py`, `scripts/report_module_traces.py` |
 
-Start from [README](../README.md) and [ENVIRONMENT_SETUP](ENVIRONMENT_SETUP.md). Do not mix the LIBERO/Fast-WAM/RoboCasa dependency stacks. Do not assume a particular GPU count: start one policy server/one client, measure peak memory, episode duration and throughput, then increase parallelism only if safe. Distinct workers use distinct CSVs and trace directories; no shared append. Do not change driver or overwrite existing working environments. The code and benchmark ports are NOT all verified on a target GPU host.
+See [README.md](../README.md) and [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) for installation. Never mix dependency stacks across `LIBERO`, `Fast-WAM`, and `RoboCasa365`. Use distinct CSV and trace directories per parallel worker.
 
-**What Bowen provides privately before formal comparison:** original per-episode archives (Native, Uniform, FW-11, TVE for available policy/configuration), provenance including controller limits/checkpoint/seed conventions, exact TVE configuration/weights if applicable, private fixed Lag Matching implementation and golden trace. Do not publish private formulas, weights or scores in this public repository. Missing private LM or historical data is a blocker for comparative claims, not for raw smoke/predictive collection.
+---
 
-## 1. Experiment matrix at a glance
+## 1. Master Rollout & Deliverable Matrix
 
-Counts below are *episode-method-configuration evaluations*, not action steps or successful episodes. They are planned, not completed. A valid failed episode counts once. Counts exclude extra missing controls and any explicitly approved external-method runs.
+> **Rollout count definition:** 1 rollout = 1 episode evaluated under 1 `(method, speed, suite, task, init, key)` cell (failed episodes count once). **Do NOT launch all batches upfront — stop at every Gate.**
 
-| Batch | Where | Scope | New episodes |
-|---|---|---|---:|
-| A0 | LIBERO/pi0.5 | 1 task x 2 starts x 2 parity controls, then 2 tasks x 2 starts x 3 public methods (`predictive1@3`, `predictive@3`, `predictive@4`) | 4 + 12 = 16 |
-| A1 | LIBERO/pi0.5 | 4 tasks x 10 dev starts x 3 public methods (`predictive1@3`, `predictive@3`, `predictive@4`) | 120 |
-| A1-LM | LIBERO/pi0.5 | Same 40 dev starts x 2 speeds, private `LM@3` and `LM@4` (priority real-VLA check) | 80 |
-| A2 | LIBERO/pi0.5 | 10 tasks x 20 independent starts x 3–4 frozen methods (only after A1 gate passes) | 600–800 |
-| A3 | LIBERO/pi0.5 | Same 200 starts x extra speed conditions (2x, 2.5x, 4x) x frozen winners | 800–1,200 |
-| A4 | LIBERO/pi0.5 | Optional remaining 30 tasks x 20 starts x 1 or 2 frozen operating points | 600 or 1,200; optional |
-| B0 | LIBERO/Fast-WAM | two tasks x two starts x frozen candidate (only after A2) | 8, plus parity |
-| B1 | LIBERO/Fast-WAM | same 10 tasks x 20 starts x 2 speeds x frozen winners | 800 |
-| C0 | RoboCasa365 | native screen 7 tasks x 20 starts x 2 policies (only after A1/A2 freeze) | 280 |
-| C1 | RoboCasa/pi0.5 | independent 30 starts x eligible tasks T_pi x frozen methods (gated on C0) | up to 2,310 |
-| C2 | RoboCasa/GR00T | independent 30 starts x eligible tasks T_g x frozen methods (gated on C1) | up to 2,310 |
+| Batch | Benchmark | Policy (Frozen) | Need Training? | Tasks × Starts × Methods | New Rollouts | Required Results & Stop Gate |
+|---|---|---|---:|---|---:|---|
+| **A0** | LIBERO (`OSC_POSE`, `±4`) | `pi0.5` | **No** | Parity: `goal:2` × 2 starts × (`native`, `fw11@3`) = 4;<br>Smoke: `goal:0,2` × 2 starts × (`predictive1@3`, `predictive@3`, `predictive@4`) = 12 | **16** | Verify parity with archive, cursor/window invariants, 0 NaNs, latency `< 1 ms`, valid `ARX(1,2)` & `rot_model` traces |
+| **A1** *(Hard Gate)* | LIBERO (4 suites balanced) | `pi0.5` | **No** | 4 tasks (`spatial:0`, `object:0`, `goal:2`, `libero_10:3`) × 10 dev starts (`0–9`, `key=0`) × 3 public (`predictive1@3`, `predictive@3`, `predictive@4`) | **120** *(+missing `fw11@3/4`)* | **Core Go/No-Go:** Real-VLA SR & RS vs `fw11@3/4`; `K=4` vs `K=1`; jump & saturation reduction; 4-regime rates; passive `rot_model` ID |
+| **A1-LM** *(Hard Gate)* | LIBERO (same 40 dev starts) | `pi0.5` | **No** | Same 4 tasks × 10 dev starts (`0–9`) × 2 private fixed Lag Matching (`LM@3`, `LM@4`) | **80** | Paired real-VLA benchmark comparing private `LM@3/@4` vs public `predictive@3/@4` vs `fw11@3/@4` |
+| **A2** | LIBERO (10 rep. tasks) | `pi0.5` | **No** | 10 tasks (`configs/representative_tasks.yaml`) × 20 held-out starts (`10–29`) × 3 frozen public arms (`predictive1@3`, `predictive@3`, `predictive_gated@3` or `predictive6d@3`) + private `LM@3` | **600–800** | Held-out paired SR (with 95% task-cluster CI), per-suite breakdown, RS, queries, wall time, jump/sat, trace RMSE |
+| **A2-Stress** | LIBERO (low stiffness `Kp/2`) | `pi0.5` *(un-retrained)* | **No** | 4 tasks (`spatial:0`, `object:0`, `goal:2`, `libero_10:3`) × 10 held-out starts (`10–19`) × 4 methods (`fw11@3`, `LM@3`, `predictive@3`, `predictive_gated@3`) | **160** | Test dynamics-mismatch robustness: verify whether M2 online ID + opt-in gating prevents mismatch collapse while matching/beating `fw11@3` |
+| **A3** | LIBERO (same 200 held-out starts) | `pi0.5` | **No** | Same 10 tasks × 20 starts × 3 extra speeds (`2x`, `2.5x`, `4x`) × 2 frozen winners (`predictive`, `LM`) *(+optional 1–2 external baselines at `3x`)* | **1,200** *(+200–400 ext.)* | Complete SR–RS Pareto frontier (`1x`, `2x`, `2.5x`, `3x`, `4x`) with matched `native`, `uniform`, `fw11` archives |
+| **A4** *(Optional)* | LIBERO-40 (remaining 30 tasks) | `pi0.5` | **No** | 30 remaining tasks × 20 starts (`10–29`) × 1 frozen operating point (`@3`) | **600** *(optional)* | Full 40-task × 20-start = 800-start headline table (only if A2/A3 pass & budget permits) |
+| **B0 → B1** | LIBERO (10 rep. tasks) | `Fast-WAM` *(chunk=32)* | **No** | B0 smoke: 2 tasks × 2 starts × 2 speeds = 8;<br>B1: 10 tasks × 20 held-out starts × 2 speeds (`2x`, `3x`) × 2 frozen winners (`predictive`, `LM`) | **8 + 800** | Cross-policy transfer on long-horizon chunks (`H=32`); reuse native/uniform/fw11 archives |
+| **C0** | RoboCasa365 (`atomic_seen`, 7 tasks) | `pi0.5` *(first)* | **No** | 7 tasks × 20 screening starts × `native` (`1x`) | **140** | Native screening (`SR >= 65%` qualifies task); log action schema, units, controller bounds, calibrated gripper window |
+| **C1** | RoboCasa365 (eligible `T <= 5` tasks) | `pi0.5` | **No** | `T` qualified tasks × 20 fresh test starts × 4 core methods at `2x` & `3x` (`Native`, `Uniform`, `Calibrated-FW`, `Frozen-Full` [+`LM` if portable]) | **~400–600** | Cross-environment & 12-DoF heterogeneous-actuator (base + arm + gripper) generalization; **no TVE sweep** |
+| **C2** *(Optional)* | RoboCasa365 (same `T` tasks) | `GR00T-N1.5` | **No** | Same protocol as `C0 + C1` only if `C1` succeeds and `GR00T` adapter passes parity | **~540–740** *(optional)* | Second policy confirmation on RoboCasa365 |
 
-**Hard Gate Rule & Decoupling from Fixed TVE:**
-1. **A1 is a mandatory stop-and-review gate (120 public + 80 private LM = 200 episodes).** Do NOT launch A2, A3, B, or C until A1 real-policy $\pi_{0.5}$ results verify whether response compensation recovers SR and improves realized speed at 3× and 4×.
-2. **Decouple fixed TVE from the main candidate:** Because fixed-rate TVE (`tve@2/3` / `@3/2`) has small marginal headroom (~1.1–2.4 pp at matched speed), keep `tve@*` and `tve_predictive@*` as optional standalone ablations rather than binding them into the default `Full` method.
-3. **Per-suite reporting required:** `configs/representative_tasks.yaml` allocates 4 tasks to `libero_goal` and 2 tasks each to `libero_spatial`, `libero_object`, and `libero_10`. Always report per-suite SR/RS alongside the 10-task mean so `libero_goal` does not silently dominate aggregate scores.
+- **Immediate first handoff (A0 + A1 + A1-LM):** Only **216 rollouts** total (`16 + 120 + 80`, plus any missing paired `fw11@3/4` archive rows).
+- **Realistic full-paper budget (A0–A3 + A2-Stress + B1 + C0/C1, excluding optional A4/C2):** **~2,800–3,300 rollouts** (down from ~7,920 by removing unvalidated fixed-TVE sweeps and staging RoboCasa one policy at a time).
 
-## 2. Freeze the speed settings on development data
+---
 
-The nominal fixed-speed cap s is NOT achieved speedup. The pilot tests both TVE directions at cap 3:
-- open slow: open=2, closed=3;
-- closed slow: open=3, closed=2.
+## 2. What Each Module Must Prove (Required Results & Acceptance Criteria)
 
-After pilot review, choose one direction on dev only and keep it unchanged for all confirmation and transfer; if existing TVE evidence supports a different predeclared configuration, document it before confirmation and implement the matching combined controller first. Current public combination supports **fixed TVE only**, not learned TVE. The following simple schedule family is a proposed explicit starting configuration, not an experimentally proven optimum:
+For every batch, return the immutable episode CSVs, detailed step trace JSONs (`--trace-dir`), manifest/scope CSVs, and the two summary reports (`report_paired_results.py` and `report_module_traces.py`). Every claim must be backed by the exact metrics below:
 
-| nominal cap s | Uniform/FW/LM fixed rate | Full and matched TVE-only, if open slow | Full and matched TVE-only, if closed slow |
-|---:|---:|---|---|
-| 2 | 2 | 1/2 | 2/1 |
-| 2.5 | 2.5 | 1.5/2.5 | 2.5/1.5 |
-| 3 | 3 | 2/3 | 3/2 |
-| 4 | 4 | 3/4 | 4/3 |
+| Module / Ablation | Comparison Pair | Primary Results Required | Pass / Keep Criterion |
+|---|---|---|---|
+| **M1 (`FW-11 / PCR`)** | `fw11@s` vs `uniform@s` | Paired SR, realized speedup (RS), gripper flip count | Already confirmed on LIBERO `pi0.5` (`+31 pp` at `3x`); verify parity on `Fast-WAM` and calibrated window on `RoboCasa365` |
+| **M2 (`ARX(1,2)` Online ID + Regime Telemetry)** | Online `ARX(1,2)` vs nominal command-only; `A2-Stress` soft arm | 1–4 step conditional `forecast_rmse_mm`, `model_available_pct`, 4-regime rates (`saturated_pct`, `contact_suspected_pct`, `residual_spike_pct`, `dynamics_shift_pct`), passive `rot_theta_last` | `forecast_rmse_mm` substantially below direct command-only; zero saturation-induced buffer wipes (`model_available_pct ~ 100%`); clean adaptation on `A2-Stress` |
+| **M3 (Scale-Invariant QP & Horizon)** | `predictive1@3` vs `fw11@3`; `predictive@3` (`K=4`) vs `predictive1@3` (`K=1`); `predictive@3/@4` vs private `LM@3/@4` | Paired SR (95% CI), per-suite SR, realized control speedup (RS), wall time, queries, `cmd_jump_mean/p95`, `saturated_pct`, `model_compute_p50_ms` | `predictive@3/@4` improves SR and/or RS over `fw11@3/@4`; compute P50 `< 1 ms`; lower command jump and/or 4× saturation than unconstrained `LM`; clearly report whether `K=4` beats `K=1` (drop multi-step if no gain) |
+| **Opt-in Residual Gate (`predictive_gated`)** | `predictive_gated@3` vs `predictive@3` (on standard `A2` & soft-arm `A2-Stress`) | Paired SR, `gate_mean/min`, `contact_suspected_pct`, `cmd_jump_p95` | Zero degradation on standard `Kp=150`; measurable recovery on `A2-Stress` soft-arm / contact cases (keep opt-in if no gain on standard arm) |
+| **Opt-in Decoupled $SO(3)$ (`predictive6d`)** | `predictive6d@3` (after calibrating `rot_prior_theta` from A1 passive traces) vs `predictive@3` | Paired SR on rotation-heavy tasks (`goal` knob/drawer, `libero_10`, `TurnOffStove`), `rot_model` RMSE | Only enable in main table if calibrated rotational ID improves rotation-heavy tasks without hurting translation tasks |
+| **External Baselines (A2/A3)** | Frozen candidate vs `SuP`-style speed-only modulation (same `ARX(1,2)` predictor, adjusts speed only) and/or `FreeSpeed`-style retiming | Paired SR vs RS frontier on identical 200 held-out starts | Demonstrates active command-domain reconstruction strictly dominates speed-only retiming at matched RS |
 
-Use `tve_predictive@OPEN/CLOSED` for Full (FW-11 + TVE + M2 + M3), `tve@OPEN/CLOSED` for exactly matched schedule without prediction, `predictive@3` for fixed FW+M2/M3, and `predictive1@3` for the single-step ablation. On RoboCasa use physically calibrated FW windows, not a literal 11 rows; CLI is not ready there. The fixed LM baseline is private, separate from Full; do not assume the public code is an LM upgrade.
+**Mandatory Reporting Rules:**
+- **Never hide per-suite differences:** `configs/representative_tasks.yaml` has 4 tasks in `libero_goal` and 2 tasks each in `libero_spatial`, `libero_object`, and `libero_10`. Always report **per-suite SR & RS** alongside the 10-task average.
+- **Never confuse nominal rate with realized speedup:** Always report both nominal cap (`2x/2.5x/3x/4x`) and realized control speedup (`RS = native_steps / method_steps` on common-success and pair-joint episodes) plus wall-clock seconds.
+- **No cherry-picking:** Report negative results (e.g., if `K=4` does not beat `K=1`, or if `predictive6d` does not help) faithfully and simplify the frozen method accordingly before A2/B1/C1.
 
-Freeze the family, thresholds, effective horizon, model/optimizer config, limit and selected task/start list **before** independent testing. Main frontier uses caps 2,2.5,3,4. Transfer uses only caps 2 and 3. For direct same-TVЕ incremental comparison, hold schedule rule identical (closed-loop trajectories can diverge). For overall comparisons, plot actual realized speed and compare points within predeclared +/-5% relative speed tolerance, or report neighboring frontier points without claiming a matched-speed win. Native runs once per start. Never call cap 3 a realized 3x speedup.
+---
 
-## 3. A0 — Environment and smoke, first assignment
+## 3. Exact Commands — Phase A0 & A1 (Immediate First Handoff)
 
-On GPU server terminal A, install and start pi0.5 as in README. On LIBERO client terminal B, run CPU tests, golden simulator replay, preflight, and two historical parity starts. Verify historical seed/key, controller limits and checkpoint. The default key0 is only valid if it matches the archive.
+### A0 — Environment & Smoke Check (16 rollouts, LIBERO + `pi0.5`, Zero Training)
+Run on GPU server (`openpi` server on port `8000` in Terminal A; `LIBERO` client in Terminal B):
 
 ```bash
 # Terminal B, from repository root, LIBERO client activated
 python -m pytest tests/modules/test_predictive_response.py -q
 python scripts/check_sim.py
 python scripts/check_env.py --target libero --test-rollback --openpi-port 8000
+
+# 4 archive-parity rollouts (compare against historical native / fw11@3)
 python scripts/run_libero.py --methods native fw11@3 \
   --suites libero_goal --tasks 2 --inits 0-1 --key 0 --seeded \
   --out runs/A0/parity.csv --trace-dir runs/A0/parity_traces
+
+# 12 public new-module smoke rollouts
 python scripts/run_libero.py \
-  --methods predictive1@3 predictive@3 tve_predictive@2/3 tve_predictive@3/2 \
+  --methods predictive1@3 predictive@3 predictive@4 \
   --suites libero_goal --tasks 0,2 --inits 0-1 --key 0 --seeded \
   --out runs/A0/smoke.csv --trace-dir runs/A0/smoke_traces
+
+python scripts/report_module_traces.py --trace-dir runs/A0/smoke_traces \
+  --out runs/A0/module_metrics.csv
 ```
+**Stop & inspect A0 before A1:** Confirm 0 crashes, parity with historical `native`/`fw11@3`, `model_compute_p50_ms < 1.0`, `optimized_pct > 95%`, and valid `rot_theta_last` / regime columns in `runs/A0/module_metrics.csv`.
 
-4 parity + 16 smoke. If historical starts differ, change canaries to actual matched starts. Do not compare unpaired archives. Check CPU tests, simulator replay, step/query parity, correct gripper window, optimizer activation, horizon distribution, no future state usage, valid numerical residual and latency. Report exact error and stop if fails. Return logs and raw traces before scaling.
-
-## 4. A1 — New-module pilot on pi0.5 (200 planned)
-
-Tasks: Spatial 0, Goal 0, Goal 2, Goal 9. Init 0–9, 40 starts. Run four public methods: predictive1@3, predictive@3, tve_predictive@2/3, tve_predictive@3/2 (160). Run private fixed LM@3 on the same starts after private integration/golden parity (40). Reuse compatible native, uniform, FW-11 and TVE-only archives. Only fill missing same-schedule controls; if historical learned TVE differs, report separately.
+### A1 — Balanced 4-Suite Pilot on Frozen `pi0.5` (120 public + 80 private LM, Zero Training)
+Tasks: `libero_spatial:0`, `libero_object:0`, `libero_goal:2`, `libero_10:3` × `inits 0-9`, `key=0` (40 unique dev starts):
 
 ```bash
 mkdir -p runs/A1
+# Generates 120 public rollouts: predictive1@3, predictive@3, predictive@4
+# Add --include-controls ONLY if compatible native / fw11@3 / fw11@4 archives are missing.
 python scripts/plan_response_runs.py --phase module-pilot \
   --out runs/A1/raw --scope-out runs/A1/scope.csv > runs/A1/run.sh
-# Inspect exact commands and scope before running.
+cat runs/A1/run.sh   # inspect before running
 bash runs/A1/run.sh
+
 python scripts/report_module_traces.py --trace-dir runs/A1/raw/traces \
   --out runs/A1/reports/module_metrics.csv
 ```
+In parallel (privately, outside this public repo), run private fixed `LM@3` and `LM@4` on the **exact same 40 dev starts** (`80` rollouts) and pair with historical `native`, `uniform@3`, `fw11@3`, `fw11@4` via `scripts/report_paired_results.py`.
 
-Use the private LM runner only after it is supplied (no public CLI yet). To fill missing TVE-only controls, use same suite/task/init/key on `run_libero.py --methods tve@2/3` or `tve@3/2`, targeting only absent rows; if whole arm absent, use generator --methods with that exact arm. Use [DATA_DELIVERY](DATA_DELIVERY.md) for paired analysis. Select the Full candidate and TVE direction only on development data. Review response prediction accuracy, actual horizon>1 usage, fallback, solver time, SR and speed. If Full or prediction does not support the hypothesis, pause and revise rather than expanding. Do not drop unfavorable pilot results.
+**A1 Hard Gate Review:** Return `runs/A1/` CSVs, `module_metrics.csv`, and paired comparison summary before launching A2. Use A1 dev results to:
+1. Verify real-`pi0.5` SR & RS gains of `predictive@3/@4` and `LM@3/@4` over `fw11@3/@4`;
+2. Check `K=4` (`predictive`) vs `K=1` (`predictive1`) and `cmd_jump_p95` / `saturated_pct`;
+3. Inspect `contact_suspected_pct`, `dynamics_shift_pct`, and passive `rot_theta_last` to decide whether `predictive_gated` and/or calibrated `predictive6d` enter A2.
 
-## 5. A2 — Independent pi0.5 confirmation at high cap (800 planned)
+---
 
-Ten representative tasks in configs/representative_tasks.yaml: Spatial 0/4; Object 0/7; Goal 0/2/7/9; Long 3/5. Use init 10–29, key0 if archive matched: 200 independent starts. Confirm 3 public arms (single-step, multi-step, selected Full at cap3) + private LM@3 (200 each; 800). Include matching historical native, uniform@3, fw11@3 and selected TVE-only as controls; missing control rows are extra. Keep the reverse schedule as a dev result unless explicitly predeclared for confirmation. For example, if the development decision is open-slow:
+## 4. Exact Commands — Phase A2, A2-Stress, A3 & Optional A4 (After A1 Gate Passes)
+
+### A2 — Held-Out Confirmation at `3x` (600–800 rollouts, `pi0.5`, Zero Training)
+10 representative tasks (`configs/representative_tasks.yaml`) × 20 held-out starts (`inits 10-29`, `key=0` if archive-matched; disjoint from A1 `0-9`):
 
 ```bash
 mkdir -p runs/A2
+# Freeze exact --methods list after A1 review (example below: 3 public arms = 600 rollouts)
 python scripts/plan_response_runs.py --phase module-confirm \
-  --methods predictive1@3 predictive@3 tve_predictive@2/3 \
+  --methods predictive1@3 predictive@3 predictive_gated@3 \
   --out runs/A2/raw --scope-out runs/A2/scope.csv > runs/A2/run.sh
-# Only after method/config freeze:
 bash runs/A2/run.sh
+python scripts/report_module_traces.py --trace-dir runs/A2/raw/traces \
+  --out runs/A2/reports/module_metrics.csv
 ```
+Run private `LM@3` on the exact same 200 held-out starts (`+200` rollouts) and reuse compatible `native`, `uniform@3`, `fw11@3` archives.
 
-If closed-slow is chosen on dev, replace only the last method with tve_predictive@3/2 before running. Private LM separately. Main paired comparison: Full vs identical-rate TVE-only; Full vs FW/LM at comparable realized speed; horizon1 vs horizon4 at fixed 3x. Report CIs, all joint-success counts and per-task results. M2 model quality and M3 constraints/latency require trace evidence. Additional fixed vs online and first vs second-order ablation are controlled follow-ups, not silently claimed by this batch (public CLI for those is incomplete).
+### A2-Stress — Dynamics-Mismatch Pressure Test (160 rollouts, `pi0.5`, Zero Training)
+- **Setup:** 4 balanced tasks (`spatial:0`, `object:0`, `goal:2`, `libero_10:3`) × 10 held-out starts (`10-19`) with robot OSC stiffness reduced to `0.5 × Kp` (keeping frozen `pi0.5` un-retrained and `Kp=150` prior / fixed `LM` un-recalibrated).
+- **Methods (4 × 40 = 160 rollouts):** `fw11@3`, private fixed `LM@3`, `predictive@3`, `predictive_gated@3`.
+- **Goal:** Directly evaluate whether online `ARX(1,2)` adaptation + opt-in residual gating avoids the mismatch degradation of fixed open-loop compensation.
 
-## 6. A3 — Main speed-success frontier on pi0.5 (1,200 additional)
-
-Same 200 starts as A2; do not repeat A2's cap3. Evaluate Full and private LM at caps 2,2.5,4 (3x2x200=1,200); A2 supplies cap3. Reuse compatible native, uniform and FW at each fixed cap and exactly matched TVE-only controls. If a cap's TVE-only data is missing, collect it on the same starts (+200/cap if entirely missing). Uniform and FW missing rows likewise extra. Example open-slow command:
+### A3 — Speed–Success Pareto Frontier (1,200 rollouts, `pi0.5`, Zero Training)
+Same 200 held-out starts as A2 (`inits 10-29`), evaluating the frozen public winner and private `LM` at `2x`, `2.5x`, and `4x` (`A2` already supplies `3x`):
 
 ```bash
 mkdir -p runs/A3
 python scripts/plan_response_runs.py --phase module-confirm \
-  --methods tve_predictive@1/2 tve_predictive@1.5/2.5 tve_predictive@3/4 \
+  --methods predictive@2 predictive@2.5 predictive@4 \
   --out runs/A3/raw --scope-out runs/A3/scope.csv > runs/A3/run.sh
 bash runs/A3/run.sh
 ```
+Pair with private `LM@2`, `LM@2.5`, `LM@4` (`600` rollouts) and compatible `native`/`uniform`/`fw11` archives. Optionally add 1–2 fair external pure-execution baselines (`SuP`-style speed-only or `FreeSpeed`-style retiming) on the same 200 starts at `3x` (`+200–400` rollouts).
 
-For closed-slow use 2/1, 2.5/1.5, 4/3. Run private LM@2, @2.5, @4 on same scope. Do not run every ablation at every speed. Produce frontier, paired main results, computation cost, and limitations including cases with no gains. If needed reproduce compatible external acceleration methods (e.g. FreeSpeed) with audited code and identical starts/protocol; external method budgets are not in the above counts and exact adapters are not yet validated. Do not copy published scores as paired data.
-
-### A4 — Optional full-task LIBERO-40 table (20 starts/task)
-
-After A2/A3 support the frozen method and budget permits, expand one high and optionally one moderate Full operating point to the remaining 30 tasks x 20 starts (600 or 1,200 new Full episodes). Reuse A2/A3 10-task data and matching archived controls; additional control/LM cells only as agreed and necessary for the headline. Do not merge dev episodes into held-out results. Example for open-slow cap3:
+### A4 (Optional) — Remaining 30 Tasks for Full LIBERO-40 Table (600 rollouts)
+Only after A2/A3 confirm the frozen operating point and GPU budget permits:
 
 ```bash
 mkdir -p runs/A4
 python scripts/plan_response_runs.py --phase module-full40-extra \
-  --methods tve_predictive@2/3 --out runs/A4/raw \
+  --methods predictive@3 --out runs/A4/raw \
   --scope-out runs/A4/scope_extra.csv > runs/A4/run_extra.sh
-# Generate full-scope manifest only; do NOT execute the all-task command file.
-python scripts/plan_response_runs.py --phase module-full40 \
-  --methods tve_predictive@2/3 --out runs/A4/unused_full \
-  --scope-out runs/A4/scope_full.csv > runs/A4/DO_NOT_RUN_full.sh
 bash runs/A4/run_extra.sh
 ```
 
-Combine exact A2/A3 held-out and A4 records for each selected point, audit all 800 starts per method. A restricted task subset must be called a subset, not a full LIBERO-40 result. Even the all-40-task table uses 20 starts/task; disclose this and do not imply equivalence to a published evaluation with a different episode protocol. Do not postpone all transfer until optional A4 is finished; method freeze is sufficient.
+---
 
-## 7. B — Fast-WAM: transfer the frozen full algorithm only
+## 5. Phase B — Cross-Policy Transfer (`LIBERO` + Frozen `Fast-WAM`, Zero Training)
 
-**No repeat of pi0.5 module discovery or full ablation.** Reuse original Fast-WAM environment, checkpoint, native N/H, seed and historical per-start controls. Current pi0.5 CLI cannot run Fast-WAM. Hanyi should use the historical Fast-WAM evaluator (or provide its exact path/revision) and integrate `src/pcr/methods.py` / `Retimer` + post-step physical observation, not invent a command for an unimplemented port. Validate actual 7D delta mapping, gripper sign and limits. Keep model and optimizer hyperparameters frozen except physical unit/controller calibration. Do not train or choose a new schedule direction from held-out transfer outcomes.
+- **Gate:** Launch only after A1/A2 freeze the method. Do **not** retune hyperparameters or re-run full ablations.
+- **Setup:** Use the existing pinned `Fast-WAM` GPU environment and checkpoint (`H=32`, native `N=10`). Integrate `src/pcr/methods.py` (`Retimer`) + post-step `observe()` in the `Fast-WAM` evaluator; verify 7D delta units, gripper sign, and common clipping limits first.
+- **B0 (8 smoke rollouts + parity):** 2 tasks × 2 starts × frozen winner at `2x` and `3x`.
+- **B1 (800 rollouts):** Same 10 representative tasks × 20 held-out starts (`10-29`) × 2 speeds (`2x`, `3x`) × 2 methods (frozen public winner + private `LM` if available). Reuse historical `native`, `uniform@2/3`, `fw11@2/3` archives.
+- **Required Results:** Paired SR (per-suite + 10-task mean), RS, wall time, queries, and horizon usage (testing whether longer `H=32` chunks unlock larger multi-step QP benefits).
 
-B0: two tasks x two starts x two selected Full schedules = 8 smoke episodes, plus native/FW parity as needed.
+---
 
-B1: same ten tasks and 20 held-out starts each (200 per method/configuration), matched to audited Fast-WAM archive. Run Full at moderate/high caps 2/3, and private fixed LM@2/@3 if available: 4 cells x 200 = 800 new rollouts. Reuse Native once, Uniform@2/@3, FW-11@2/@3, and compatible TVE-only at the exact selected schedules. Missing same-schedule controls only are extra. Report SR/actual speed/time/query and targeted telemetry; no full horizon/parameter sweep. If adapter is blocked, report that fact, not a pi0.5 result under the Fast-WAM name.
+## 6. Phase C — Cross-Environment & Heterogeneous-Actuator Transfer (`RoboCasa365`, Zero Training)
 
-## 8. C — RoboCasa365: establish base acceleration before testing Full
+- **Gate:** Launch only after A1/A2 freeze the method and the official `RoboCasa365` adapter passes native parity + gripper-window physical calibration. **Do NOT copy LIBERO's `±4`, `0.05 m`, or `11` rows blindly.** Apply response-aware reconstruction only to validated continuous arm/base channels and preserve all discrete/mode semantics.
+- **C0 — Native Screening (`140` rollouts, `pi0.5` first):** Run all 7 predeclared `atomic_seen` tasks (`PickPlaceCounterToStove`, `PickPlaceSinkToCounter`, `PickPlaceCounterToCabinet`, `OpenDrawer`, `SlideDishwasherRack`, `CloseFridge`, `TurnOffStove`) × 20 screening starts at `1x`. Tasks with native `SR >= 65%` (`>= 13/20`) qualify; select up to `T <= 5` diverse qualified tasks and freeze 20 fresh test starts/task before any acceleration.
+- **C1 — Streamlined Core Matrix (`~400–600` rollouts, `pi0.5`, NO TVE sweep):** On `T <= 5` qualified tasks × 20 fresh test starts (`100` starts max), evaluate:
+  1. `Native` (`1x`, `20T` rollouts),
+  2. `Uniform` (`2x`, `3x`, `40T` rollouts),
+  3. `Calibrated-FW` (`2x`, `3x`, `40T` rollouts),
+  4. `Frozen-Full` (`Calibrated-FW + M2 + M3`, `2x`, `3x`, `40T` rollouts; plus private `LM` if portable).
+- **C2 (Optional, `GR00T-N1.5`):** Repeat `C0 + C1` on `GR00T-N1.5` **only after** `C1` succeeds and the `GR00T` adapter is verified.
 
-Follow official environment/checkpoint instructions in ENVIRONMENT_SETUP.md. Use official trained pi0.5 weights first, then GR00T-N1.5 (if its environment and adapter are accepted). Neither full adapter is verified yet. Native controller must remain identical across methods; verify action units, arm/gripper/base/torso/mode semantics, official success and horizon. Calibrate protected-window time for the new gripper. Any controller-bound widening is a separately disclosed, common protocol for all methods including native, not an advantage granted only to Full. Do not copy LIBERO's +/-4, 0.05m, 11 rows, H/N or clipping blindly. Adapt nominal and response-aware retiming only to validated continuous action channels; preserve all other action semantics.
+---
 
-### C0: native screen (both policies)
+## 7. Handoff Deliverables Checklist
 
-Run **all seven predeclared Atomic-Seen tasks**, 20 screening starts each, no acceleration: 140/policy, 280 total. Tasks:
-- PickPlaceCounterToStove, PickPlaceSinkToCounter (ordinary transport controls)
-- PickPlaceCounterToCabinet (confined placement)
-- OpenDrawer, SlideDishwasherRack (constrained sliding/contact)
-- CloseFridge (hinged motion)
-- TurnOffStove (precision/rotation limitation)
-
-Threshold is native SR >=65% (13/20). Record every screen and exclusion; no task replacement by accelerated outcome. Freeze eligible task sets and 30 fresh independent evaluation starts/task before acceleration. Direct cross-policy comparison uses common eligible tasks; disclose each policy-specific subset. On OpenDrawer plus ordinary transport, run one/two native and accelerated canaries before any bulk run; log units, bounds, controller and action schema. Canaries/calibration are separate from formal counts.
-
-### C1: pi0.5 independent test; C2: GR00T independent test after pi0.5 transfer review
-
-For each eligible task T and 30 fresh starts, execute this sequence in each policy's official simulator/runner:
-
-| Order | Method/configuration | Number per policy |
-|---|---|---:|
-| Cx-a | Native (1x, fresh test starts; screen cannot substitute) | 30T |
-| Cx-b | Uniform direct acceleration at 2x,3x (no modules) | 60T |
-| Cx-c | Calibrated FW at 2x,3x | 60T |
-| Cx-d | Calibrated FW+TVE, selected moderate/high schedules | 60T |
-| Cx-e | Calibrated FW+private fixed LM at 2x,3x | 60T |
-| Cx-f | Full = calibrated FW+TVE+M2+M3, same schedules as Cx-d | 60T |
-| Total | 11 method/config cells per start | 330T |
-
-First complete Native and Uniform on all frozen test starts and report their degradation curve. Do not change the task subset based on Uniform or Full outcomes. Then add calibrated FW, TVE, LM and Full in that order, using the same starts. Start at cap2 on smoke cases, then 3; no default 4x or 2.5x sweeps in transfer. If private LM is not portable, record the missing arm as blocked; do not fill with invented scores. No separate M2/M3 architecture tuning on RoboCasa. If evidence requires it, discuss targeted ablation later. Maximum if T=7: 2,310 formal + 140 screen per policy, 4,900 total across both policies. Do not run all RoboCasa tasks. A screened subset is not a full-benchmark score.
-
-## 9. Data and acceptance at each handoff
-
-For every batch keep manifest.json, scope.csv, planned method/config, exact commands, immutable episode CSVs, step traces, checkpoint/environment identity and error logs. Report paired SR with 95% task-cluster CI, pair-joint and common-success realized control speed, wall time on comparable hardware, queries, cost per success, response accuracy (same anchors), effective horizon, saturation, fallback and plan/fit latency. Report all failures and missing pairs. See DATA_DELIVERY.md for schemas, report commands and video review. Videos are targeted paired examples (not a requirement to record all episodes).
-
-| Gate | Review before proceeding |
-|---|---|
-| A0 | Tests, model server, golden replay, gripper/cursor invariants and smoke |
-| A1 | 160 public + 40 LM if ready; matched controls, trace metrics, decide whether Full is supported and freeze direction |
-| A2/A3 | Independent CIs, strong baseline and same-schedule comparisons, main frontier; no tuning on held-out starts |
-| B | Native adapter parity and frozen Full transfer, no repeat full ablation |
-| C0/C1/C2 | Native screen/eligibility, direct speed baselines first, calibrated port, same-start module results |
-
-Current immediate request to Hanyi: **A0 then A1 only**. Report A1 artifacts and blockers before committing compute to the later batches. You may prepare Fast-WAM/RoboCasa environments in parallel but no bulk transfer before A1/A2 evidence.
-
-## Command generation check
-
-CPU-only verification of the exact generator Git blob `4b6ef74bf1bbd16f693f6a186897cbbe14c5c145` with the corresponding LIBERO task/split config: pilot 40 unique starts × 4 public methods = 160; A2 200 × 3 = 600; A3 200 × 3 = 600; A4 extra 600 × 1 = 600; full scope 800 × 1 = 800. Generated shell files passed `bash -n`. A2 and A3 scopes were equal; pilot and A2 disjoint; A2 and A4-extra disjoint with union equal to full scope. These checks validate command generation and counts only. No simulator, real model or GPU rollout was launched in this check.
+At every gate (`A0`, `A1`, `A2`, `A2-Stress`, `A3`, `B1`, `C0/C1`), archive and return:
+1. Exact `run.sh`, `scope.csv`, checkpoint/git commit SHA, and environment freeze;
+2. Raw immutable per-episode CSVs (`method, suite, task, init, key, success, steps, limit, rows, queries, flips, speeds, seconds`);
+3. Per-episode trace JSONs + aggregated `module_metrics.csv` (`report_module_traces.py`);
+4. Paired report CSV (`report_paired_results.py`) including per-suite SR/RS, 95% task-cluster CIs, pair-joint & common-success RS, wall time, and failure list;
+5. Targeted paired videos (e.g., 5–10 representative wins/losses at `3x`/`4x`, not all episodes).

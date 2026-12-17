@@ -38,13 +38,17 @@ def main():
     if a.include_controls:
         if not module:
             p.error("--include-controls is only for module phases")
-        methods = list(dict.fromkeys(["native","fw11@2","fw11@2.5","fw11@3","tve@2/3","tve@3/2"] + methods))
+        methods = list(dict.fromkeys(["native","fw11@3","fw11@4"] + methods))
     split = config["dev" if dev else "test"]
     # The historical main table uses key 0. Confirm is disjoint by init.
     key = a.key if a.key is not None else (0 if module else split["key"])
     inits = a.inits or ("10-29" if module and not dev else split["init"])
     print("set -eu")
-    selected = {"libero_spatial":[0],"libero_goal":[0,2,9]} if a.phase=="module-pilot" else config["pilot" if pilot else "representative"]
+    selected = (
+        {"libero_spatial": [0], "libero_object": [0], "libero_goal": [2], "libero_10": [3]}
+        if a.phase == "module-pilot"
+        else config["pilot" if pilot else "representative"]
+    )
     if a.phase in ("module-full40","module-full40-extra"):
         selected = {suite: [i for i in range(10) if a.phase=="module-full40" or i not in tasks]
                     for suite,tasks in config["representative"].items()}

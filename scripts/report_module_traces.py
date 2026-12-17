@@ -43,6 +43,12 @@ def summarize(t):
     response=t.get("response_counts") is not None
     plans=[s["plan_seconds"] for s in steps]
     fits=[s["fit_seconds"] for s in steps]
+    applied6=np.array([s["applied_arm"][:6] for s in steps], dtype=float)
+    jumps=np.linalg.norm(np.diff(applied6, axis=0), axis=1) if len(applied6) > 1 else np.zeros(1)
+    models=[s.get("model") or {} for s in steps]
+    rot_models=[s.get("rot_model") or {} for s in steps]
+    gates=[float(m["gate"]) for m in models if m.get("gate") is not None]
+    rot_thetas=[m["theta"] for m in rot_models if m.get("theta") is not None]
     out=dict(method=t["method"],suite=t["suite"],task=t["task"],init=t["init"],key=t["key"],
              success=t["summary"]["success"],steps=n,accelerated_steps=len(active),
              protected_steps=sum(s["window_before"]>1e-9 for s in steps),
@@ -50,6 +56,15 @@ def summarize(t):
              optimized_pct=pct(len(opt),len(active)) if response else None,
              fallback_pct=pct(len(active)-len(opt),len(active)) if response else None,
              saturated_pct=pct(int(np.any(np.abs(sent)>4+1e-6,axis=1).sum()),n),
+             contact_suspected_pct=pct(sum(bool(m.get("contact_suspected")) for m in models),n) if response else None,
+             residual_spike_pct=pct(sum(bool(m.get("residual_spike")) for m in models),n) if response else None,
+             dynamics_shift_pct=pct(sum(bool(m.get("dynamics_shift")) for m in models),n) if response else None,
+             gate_mean=round(float(np.mean(gates)),4) if gates else None,
+             gate_min=round(float(np.min(gates)),4) if gates else None,
+             cmd_jump_mean=round(float(np.mean(jumps)),4),
+             cmd_jump_p95=round(float(np.percentile(jumps,95)),4),
+             rot_model_available_pct=pct(len(rot_thetas),n) if response else None,
+             rot_theta_last=json.dumps([round(float(v),4) for v in rot_thetas[-1]]) if rot_thetas else None,
              model_compute_p50_ms=float(np.percentile(np.array(plans)+np.array(fits),50)*1000),
              model_compute_p95_ms=float(np.percentile(np.array(plans)+np.array(fits),95)*1000),
              policy_seconds=sum(q["seconds"] for q in t["queries"]),
