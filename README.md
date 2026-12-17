@@ -2,6 +2,70 @@
 
 **Start here.** This README is the current experiment protocol. Older runbooks are background, not additional tasks to run. Our goal is to improve the execution-speed / success-rate trade-off of a **frozen** robot policy, without retraining the policy. We already have historical LIBERO FW-11 results for pi0.5 and Fast-WAM. First validate TVE and the new response-aware modules on LIBERO, then transfer the supported method to RoboCasa365. Do not repeat the entire previous baseline sweep.
 
+## Module overview — what each component does and whether it needs training
+
+Think of the frozen policy as the planner that decides **what motion to perform**. Our execution layer decides **how fast to execute it**, protects physically time-sensitive events, and compensates for imperfect robot response. The policy and low-level controller are not retrained.
+
+```text
+Frozen VLA / WAM -> raw action chunk
+                         |
+                         v
+              TVE: select segment speed (optional)
+                         |
+                         v
+              FW-11: protect gripper transitions
+                     + integrate source actions
+                         |
+                         v
+              M3: reconstruct translational commands <--- M2: response model
+                         |                                      ^
+                         v                                      |
+                 existing controller -> robot -> measured motion
+```
+
+| Component | Purpose | Input -> Output | Training / fitting | Evidence status |
+|---|---|---|---|---|
+| FW-11 (M1) | Allow enough time for the gripper to open or close; accelerate other steps | Raw chunk, selected rate, executed gripper sign -> retimed command and cursor | No training; fixed 11-source-row window on LIBERO, calibrate for a new platform | Historical LIBERO baseline |
+| TVE (optional) | Decide which movement segments should be faster or slower | Executed gripper state, optionally action/state features -> segment rate | Fixed version: no training. Learned version: offline regression on paired rollout outcomes; no trained weights supplied | Fixed and learned code exists; incremental benefit unverified |
+| M2: online response identification | Estimate how the actual end effector reacts to commands, including lag | Previously applied translation commands and measured displacements -> three fitted response coefficients | No offline training; causal online ridge fitting on recent execution data | Candidate; numerical toy checks only |
+| M3: predictive reconstruction | Use the estimated response to choose better commands within the existing time budget | Retimed commands, M2 model, already generated suffix and constraints -> corrected current translation command | No training; solve a small constrained optimization problem at execution time | Candidate; real-policy benefit unverified |
+
+### FW-11: protect the gripper, not the entire trajectory
+
+For example, at nominal 3x, three source action rows can be integrated into one control step. Immediately after a gripper sign change that is actually executed, FW-11 returns to 1x for the next 11 source rows, then resumes the selected rate. This avoids rushing the fingers through a grasp/release. The window is counted in source rows, persists across chunks, and is not 11 extra idle steps. FW-11 is 11/11 for closing/opening; the separate PCR default is 7/11. No new weights or training data. Code: [retimer.py](src/pcr/retimer.py).
+
+### TVE: choose the speed between protected windows
+
+The current experiment uses two fixed schedules: open=2x/closed=3x and open=3x/closed=2x. Neither is assumed to be better; both are hypotheses. TVE selects a rate once at a segment boundary, outside protection, not at every control step. It does not compensate motion errors or shorten the FW-11 window.
+
+A separate learned version can estimate whether slowing from a 3x reference to 2x or 2.5x improves success enough to justify extra execution time. This requires paired rollout collection and offline fitting (see [TVE.md](docs/TVE.md)); we do not train it in the initial pilot. Only fixed-rate TVE can currently be combined with the predictive controller. Code: [tve.py](src/pcr/tve.py).
+
+### M2: learn the local physical response during execution
+
+Sending a large displacement command does not guarantee that the end effector moves by that amount within one control tick. We measure the before/after position and fit a small second-order response model:
+
+```text
+y[t] = a1*y[t-1] + a2*y[t-2] + b*c[t] + residual
+```
+
+Here c is the normalized applied translation command and y is measured displacement in calibrated command units. The current implementation shares three scalar coefficients across the translation axes, fits from a rolling window of up to 48 eligible regression samples (minimum 12, plus two history observations), and updates only after executing each step. No offline model, labels, neural-network training or simulator lookahead is needed. It is online system identification, not a claim of zero fitting. If the fit is not identifiable, unstable, or too inaccurate, the candidate falls back to the unmodified retimed command. Saturated samples reset identification. Code: [predictive_response.py](src/pcr/predictive_response.py).
+
+### M3: reconstruct the commands, rather than simply slowing down
+
+Using the M2 model and the already available suffix of the current chunk, M3 predicts the response to several candidate commands and jointly optimizes the translation sequence. The objective balances cumulative motion tracking, terminal error, closeness to the baseline proposal and smoothness. It uses a box-constrained convex quadratic solver with a trust region, not a trained network. The target is a steady-state response proxy, not the actual counterfactual native trajectory.
+
+The maximum preview is four control steps, limited by the current chunk and predicted gripper transition. Only the first optimized command is executed; the next observation is used to repeat the calculation. At 3x with nine covered source rows, there may be at most three fast steps in a chunk. The actual horizon therefore matters. Protected and unaccelerated steps bypass correction. Rotation, gripper, source cursor and scheduled time budget are unchanged by the correction; closed-loop trajectories and termination can still differ. Current implementation is limited to calibrated LIBERO 7D delta actions. Code: [predictive_controller.py](src/pcr/predictive_controller.py), [predictive_response.py](src/pcr/predictive_response.py).
+
+### What we need to establish experimentally
+
+- FW-11 is the existing control, not a new training task.
+- TVE must improve the success/speed frontier, rather than simply slow the robot down.
+- M2 must improve held-out response prediction relative to simpler models, with sufficient availability; report causal prediction errors and fallback rates.
+- M3 must improve over the fixed Lag Matching reference and single-step optimization under a comparable execution budget; report effective horizon, solver time and tracking evidence.
+- The combined candidate must add value over its individual components. No positive outcome is assumed. Private fixed Lag Matching is a strong separate baseline, not a fifth mandatory module, and its exact implementation is not part of this public branch.
+
+**For the initial experiment: no offline training is required.** Download the frozen policy checkpoint, run the five fixed-schedule/predictive methods, and collect the requested data. M2 fits its small model online, and M3 solves an optimization at runtime. Learned TVE training is deferred pending evidence.
+
 ## 1. What you need to do, in order
 
 | Stage | Assignment | Deliverable |
