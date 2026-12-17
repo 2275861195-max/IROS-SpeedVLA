@@ -13,7 +13,7 @@ libero:
     libero_goal: [0, 2, 7, 9] # drawer, high bottle, knob, constrained rack
     libero_10: [3, 5]       # manipulation sequence and precise book placement
   dev: {init: "0-9", key: 0}
-  test: {init: "10-29", key: 1}
+  test: {init: "10-29", key: 1} # legacy diagnostic phases; module-confirm uses 10-19/key0
 robocasa365:
   version: "1.0.1"
   split: atomic_seen
@@ -32,6 +32,19 @@ robocasa365:
   # Both policy-specific and common eligible sets must be disclosed.
   policies: [gr00t_n1_5, pi05]
   # Official target list: https://robocasa.ai/docs/build/html/tasks/atomic_tasks.html
+calvin:
+  protocol: ABC_to_D
+  policy: RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT
+  status: proposed_extension_adapter_pending
+  representative_first_subtasks:
+    - lift_red_block_table
+    - open_drawer
+    - move_slider_left
+    - push_red_block_right
+    - turn_on_lightbulb
+  sequences_per_first_subtask: 20
+  selection: fixed official sequence IDs, before accelerated outcomes; report actual availability
+  report: [first_subtask_success, success_at_1_to_5, mean_completed_length, full_chain_success, control_steps, realized_speedup]
 optional_precision:
   benchmark: robomimic
   tasks: [Square, ToolHang]
