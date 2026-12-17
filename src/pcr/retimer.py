@@ -77,8 +77,10 @@ class Retimer:
         self.close_sign, self.last_sign = float(close_sign), float(initial_sign)
         self.tve = tve
         self.response = response
-        if response is not None and (mode != 'pcr' or action != 'delta' or tve is not None):
-            raise ValueError('response candidate requires delta PCR with TVE off')
+        if response is not None and (mode != 'pcr' or action != 'delta'):
+            raise ValueError('response candidate requires delta PCR')
+        if response is not None and tve is not None and (tve.model is not None or tve.force is not None):
+            raise ValueError('combined predictive candidate currently supports fixed-rate TVE only')
         if tve is not None:
             s = tve.default(self.last_sign == self.close_sign)
         self.mode, self.s, self.h = mode, float(s), int(H_used)
