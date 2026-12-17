@@ -53,7 +53,7 @@ class SecondOrderResponse:
         Y = np.concatenate([v for _, v in self.samples])
         sv = np.linalg.svd(X, compute_uv=False)
         cond = float(sv[0]/sv[-1]) if sv[-1] > 1e-9 else float("inf")
-        self.diagnostics["condition"] = cond
+        self.diagnostics["condition"] = cond if np.isfinite(cond) else None
         if cond > self.condition_limit:
             return False
         theta = np.linalg.solve(X.T @ X + self.ridge*np.eye(3), X.T @ Y)
