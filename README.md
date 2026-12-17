@@ -1,5 +1,7 @@
 # IROS-SpeedVLA：让冻结的 VLA 策略执行得更快
 
+> **博士生交付要求：[DATA_DELIVERY.md](docs/DATA_DELIVERY.md)** — 先跑四任务 module pilot，再确认；逐局/逐步数据、结果表、指标口径、历史配对审核、验收及回传目录均在此定义。运行前填写 `configs/run_manifest.template.json`。
+>
 > **服务器环境安装：[ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md)** — 先配置 LIBERO / π0.5，已有 Fast-WAM 环境优先复用；RoboCasa 单独安装。使用 `bash scripts/setup_env.sh core` 开始。
 >
 > **最新任务（优先执行）：[先验证新模块，再做新 Benchmark](docs/NEW_MODULE_FIRST.md)。** 复用既有 π0.5/Fast-WAM LIBERO FW-11 数据，不默认重复采集。组合命令 `tve_predictive@2/3` / `tve_predictive@3/2` 已接入固定 TVE + FW-11 + 预测重构，待真实验证。
