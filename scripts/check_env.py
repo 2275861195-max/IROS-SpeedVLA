@@ -67,7 +67,7 @@ def _test_libero_rollback() -> dict:
         return {"ok": False, "error": str(exc)}
 
 
-def _test_robocasa_rollback(env_name: str = "OpenSingleDoor") -> dict:
+def _test_robocasa_rollback(env_name: str = "OpenDrawer") -> dict:
     try:
         from speedvla_diag.adapters.robocasa_adapter import RoboCasaEnvAdapter
 
@@ -112,7 +112,7 @@ def main() -> None:
     }
 
     root = pathlib.Path(__file__).resolve().parents[1]
-    for name in ("LIBERO", "openpi", "FastWAM", "robocasa", "Isaac-GR00T", "robocasa-openpi"):
+    for name in ("LIBERO", "openpi", "FastWAM", "robocasa", "robocasa-groot", "robocasa-openpi"):
         report["external_repos_present"][name] = (root / "external" / name).exists()
 
     if args.target in ("libero", "all"):
