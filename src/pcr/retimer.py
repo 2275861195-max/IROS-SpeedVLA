@@ -57,7 +57,7 @@ class Retimer:
     tve: a tve.TVE object; it then sets the speed between windows and `s` is ignored."""
 
     def __init__(self, mode, s, H_used=10, W_close=None, W_open=None, close_sign=1.0, initial_sign=-1.0, action='delta',
-                 gripper_index=-1, quat=None, U=None, N=None, tve=None):
+                 gripper_index=-1, quat=None, U=None, N=None, tve=None, response=None):
         if mode not in ('native', 'uniform', 'pcr'):
             raise ValueError(mode)
         if action not in ('delta', 'absolute'):
@@ -76,6 +76,9 @@ class Retimer:
             raise ValueError('this TVE model was trained with windows [open, close] = %r' % (tve.model['training_windows'],))
         self.close_sign, self.last_sign = float(close_sign), float(initial_sign)
         self.tve = tve
+        self.response = response
+        if response is not None and (mode != 'pcr' or action != 'delta' or tve is not None):
+            raise ValueError('response candidate requires delta PCR with TVE off')
         if tve is not None:
             s = tve.default(self.last_sign == self.close_sign)
         self.mode, self.s, self.h = mode, float(s), int(H_used)
@@ -177,6 +180,8 @@ class Retimer:
             out[self.arm] = self._pos(u1) - self._pos(u) if self.action_mode == 'delta' else self._abs(u1)
         r = self.row(u1)
         out[self.gcol] = self.raw[r, self.gcol]
+        if self.response is not None:
+            out = self.response.plan(self, u, u1, out)
         self.u, self.k = u1, self.k + 1
         sent = out.astype(np.float32)
         self.history = (self.history + [sent])[-8:]
