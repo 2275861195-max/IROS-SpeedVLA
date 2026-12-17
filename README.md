@@ -1,6 +1,6 @@
 # IROS-SpeedVLA：让冻结的 VLA 策略执行得更快
 
-> **Response-aware development branch:** 博士生先读 [实验总手册](docs/RESPONSE_EXPERIMENT_RUNBOOK.md)（P0–P4、policy/benchmark、命令、验收与交付）和 [M2/M3 候选模块](docs/RESPONSE_MODULES.md)。候选代码尚未接入真实 rollout；原 FW-11/TVE 接口保持不变。未发表的私有 baseline 不在本公开分支。
+> **Response-aware development branch:** 博士生先读 [实验总手册](docs/RESPONSE_EXPERIMENT_RUNBOOK.md)（P0–P4、policy/benchmark、命令、验收与交付）和 [M2/M3 候选模块](docs/RESPONSE_MODULES.md)。新增 [预测算法设计](docs/PREDICTIVE_ALGORITHM.md) 和 [代表任务清单](docs/REPRESENTATIVE_TASKS.md)。LIBERO 可选 predictive1@3 / predictive@3 已接入，待真实权重验证；原 FW-11/TVE 默认行为保持不变。未发表的私有 baseline 不在本公开分支。
 
 策略看一次图，输出一串动作（动作块）。我们不重新训练策略，不改底层控制器，只改这串动作**按多快的节奏执行**。
 
