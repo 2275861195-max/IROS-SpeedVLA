@@ -1,6 +1,6 @@
 # 博士生执行手册：Response-aware SpeedVLA（2026-12-17）
 
-**先读本页。** 本分支是候选方法与执行计划，不是已证明的最终算法。原 FW-11、PCR、TVE、E0–E4 不改。依次完成 P0→P1→P2→P3→P4；每阶段交付并审核后再继续。不重训 VLA、不使用测试集调参、不把替身策略的成功率作为真实 VLA 证据。
+**先读本页以及 [代表任务与新代码执行入口](REPRESENTATIVE_TASKS.md)。后者的冻结任务清单和 predictive CLI 优先于旧的全套件扩展描述。** 本分支是候选方法与执行计划，不是已证明的最终算法。原 FW-11、PCR、TVE、E0–E4 不改。依次完成 P0→P1→P2→P3→P4；每阶段交付并审核后再继续。不重训 VLA、不使用测试集调参、不把替身策略的成功率作为真实 VLA 证据。
 
 ## 1. 研究目标及模块边界
 
@@ -74,7 +74,7 @@ python -m pytest tests/modules/test_response_candidates.py -q
 ```
 私下获取 LM 原始实现，逐步对齐 nominal/native/excess/previous/proposal/applied，检查跨 chunk、窗口、fractional tail、限幅、每局 reset、夹爪不变。关闭插件必须与旧 FW-11 逐位一致。没有私有实现及 golden reference 就暂停 LM 相关性能对比。
 
-本分支新增的是 NumPy 候选 primitive，尚未接入 rollout，不能直接用 run_libero.py 跑新名称。接入位置：Retimer.step 的 float64 累加差分之后、float32 转换之前；adapter 每步读取 pre/post proprioception 与真实 applied command，M2 在 env.step 后更新；M3 不改 source cursor、chunk coverage、gripper。绝对动作/旋转/多通道未经标定先不启用。记录 nominal/proposal/applied、模型状态、置信度、fallback 与耗时。P2 交付：旧测试、LM golden parity、合成测试、真实动作离线 replay、单位校准、held-out 单步预测误差及约束测试。
+本分支保留单步 primitive，并新增二阶辨识/多步优化候选，已经接入 LIBERO 7D delta 的可选 predictive1@3 和 predictive@3 CLI；尚未经过真实 rollout 验证。私有 LM 的嵌套接入尚未完成。接入位置：Retimer.step 的 float64 累加差分之后、float32 转换之前；adapter 每步读取 pre/post proprioception 与真实 applied command，M2 在 env.step 后更新；M3 不改 source cursor、chunk coverage、gripper。绝对动作/旋转/多通道未经标定先不启用。记录 nominal/proposal/applied、模型状态、置信度、fallback 与耗时。P2 交付：旧测试、LM golden parity、合成测试、真实动作离线 replay、单位校准、held-out 单步预测误差及约束测试。
 
 ## 6. P3 主对比（接入验收后）
 
@@ -88,20 +88,20 @@ python -m pytest tests/modules/test_response_candidates.py -q
 | C1 | FW-11 | yes | no | rate-limit only |
 | C2 optional | FW-11 | same as selected baseline | matched | endpoint/trajectory QP |
 
-TVE 全部关闭。3×主比较，2×/2.5×/4× 构建 Pareto。开发 init 0–9 key0；确认集 init 10–29 key1，40 tasks×20 held-out starts/method（先核对可用起点）；不根据 confirm 结果调参。若资源不足先 B0/B1/B2/B3/B4 3×；后续扩大到 10–49。新方法名称仅为实验标签，未接入前不能假装 CLI 支持。
+TVE 全部关闭。3×主比较，2×/2.5×/4× 构建 Pareto。开发 init 0–9 key0；确认集 init 10–29 key1，按 configs/representative_tasks.yaml 的 10 tasks×20 held-out starts/method（先核对可用起点）；不根据 confirm 结果调参。若资源不足先 B0/B1/B2/B3/B4 3×；后续扩大到 10–49。B 系列私有 LM 嵌套方法仍为实验标签。已经接入的独立 predictive1/predictive 候选与 FW-11 比较，具体命令见 REPRESENTATIVE_TASKS.md。
  
 预注册主比较 B4 vs B1，并报 B2/B3 vs B1、B4 vs B2/B3。按 task paired bootstrap CI/McNemar，报告 unconditional SR、相同 pair set 的 RS、所有方法共同成功交集速度、cost per success、实际 wall time（含推理和模块）、控制步/查询、回退/限幅率。比较等实际速度前沿而非名义倍率；匹配容差预先锁定。若 B1 已解释收益且升级无稳定独立贡献，不堆模块。只有速度调度才有效则另归 TVE；先固定 tve@2/3 与 tve@3/2 对比，再决定训练。不强制学习模型或 QP。
 
 ## 7. P4 泛化
 
-Fast-WAM：官方 native 先验收，再通过 Python FastWamLocalPolicy 接口或新增 runner 对接；现有 run_stage1 CLI 仅接受 pi05/groot。核对原生 H/N、动作单位、频率、gripper sign，不套 π0.5 参数。同 8×10 pilot 后扩大 held-out LIBERO-40。
+Fast-WAM：官方 native 先验收，再通过 Python FastWamLocalPolicy 接口或新增 runner 对接；现有 run_stage1 CLI 仅接受 pi05/groot。核对原生 H/N、动作单位、频率、gripper sign，不套 π0.5 参数。直接使用冻结的 10-task 代表子集，先 dev 再 held-out，不默认全跑 40。
 
-RoboCasa：configs/stage1_robocasa.yaml 候选抓放/门/抽屉/旋钮/按钮任务；每 policy 原速筛选 15 starts/task，沿用原配置 SR≥65%，完整记录未入选任务；测试使用独立 starts。优先两 policy 共通过任务，另报各自集合。先：
+RoboCasa：configs/representative_tasks.yaml 中固定的七个官方 Atomic-Seen ID；每 policy 原速筛选 20 starts/task，沿用 SR≥65%，完整记录未入选任务；测试使用独立 starts。优先两 policy 共通过任务，另报各自集合。先：
 ```bash
 python scripts/check_env.py --target robocasa --test-rollback --groot-port 5555
-python scripts/run_stage1.py --benchmark robocasa --policy groot --port 5555 --exp screen --task-name OpenSingleDoor --init-start 0 --init-end 1 --output-dir runs/robocasa/smoke
+python scripts/run_stage1.py --benchmark robocasa --policy groot --port 5555 --exp screen --task-name OpenDrawer --init-start 0 --init-end 1 --output-dir runs/robocasa/smoke
 ```
-仅 smoke 模板，需确认官方 split、seed、终止条件与 rollback。12D arm/grip/base/torso/mode 必须显式区分，现有 Retimer 默认把除 gripper 外均视作 arm，不得直接复用到全部维度。只作用于校准后的连续 arm 通道，base/torso/mode 保持官方语义。标定 FW 窗口，不照搬 11 行。Native/Uniform/calibrated FW/LM/胜出升级版，2×/3×；15 independent test starts/task 起步，随后扩大。CALVIN/BiGym 等核心组合完成或明确阻碍再做。
+仅 smoke 模板，需确认官方 split、seed、终止条件与 rollback。12D arm/grip/base/torso/mode 必须显式区分，现有 Retimer 默认把除 gripper 外均视作 arm，不得直接复用到全部维度。只作用于校准后的连续 arm 通道，base/torso/mode 保持官方语义。标定 FW 窗口，不照搬 11 行。Native/Uniform/calibrated FW/LM/胜出升级版，2×/3×；30 independent test starts/task，默认不扩大到整个 split。CALVIN/BiGym 等核心组合完成或明确阻碍再做。
 
 ## 8. 交付与并行
 
