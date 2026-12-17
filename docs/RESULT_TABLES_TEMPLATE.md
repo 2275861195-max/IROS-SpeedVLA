@@ -10,14 +10,13 @@
 
 | Task Name | 交互类型（抓放/门/抽屉/旋钮/底盘） | Policy & Checkpoint | Episodes | Native $1\times$ SR (%) | Mean Steps ($1\times$) | 是否入选诊断集（≥65%） |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| `PnPCounterToCab` | 抓放 | | 15 | | | |
-| `PnPCabToCounter` | 抓放 | | 15 | | | |
-| `OpenSingleDoor` | 铰接门 | | 15 | | | |
-| `CloseSingleDoor` | 铰接门 | | 15 | | | |
-| `OpenDrawer` | 抽屉 | | 15 | | | |
-| `CloseDrawer` | 抽屉 | | 15 | | | |
-| `TurnOnStove` | 旋钮 | | 15 | | | |
-| `CoffeePressButton` | 按键 | | 15 | | | |
+| `PickPlaceCounterToStove` | 搬运 / 放置 | | 20 | | | |
+| `PickPlaceCounterToCabinet` | 狭窄放置 | | 20 | | | |
+| `OpenDrawer` | 滑动约束 | | 20 | | | |
+| `CloseFridge` | 铰链 | | 20 | | | |
+| `SlideDishwasherRack` | 持续滑动接触 | | 20 | | | |
+| `TurnOffStove` | 旋钮 | | 20 | | | |
+| `PickPlaceSinkToCounter` | 普通搬运对照 | | 20 | | | |
 
 ---
 
