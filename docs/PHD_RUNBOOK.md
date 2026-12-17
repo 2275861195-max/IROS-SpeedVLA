@@ -1,5 +1,7 @@
 # 博士生 GPU 服务器执行手册（Stage-1 Zero-Training Diagnostics）
 
+> **当前任务：[先验证新模块](NEW_MODULE_FIRST.md)，历史基线审核后复用；不默认运行本页的全部旧诊断。**
+>
 > 新的执行实验以 [代表任务清单](REPRESENTATIVE_TASKS.md) 和 [P0–P4 总手册](RESPONSE_EXPERIMENT_RUNBOOK.md) 为准。RoboCasa 只筛选七个预注册任务，不默认全跑。
 
 本手册面向 GPU 服务器端的阶段 1 **零训练诊断实验**（先不训练任何神经网络，也不固定最终算法模块）。所有脚本支持断点和独立目录输出。
