@@ -19,8 +19,8 @@ class PredictiveController:
         Preview stops at first predicted executed gripper transition; the
         protected step itself is not modified. Only 7D delta LIBERO is allowed.
         """
-        if rt.action_mode != "delta" or rt.D != 7 or rt.gcol != 6 or rt.tve is not None:
-            raise ValueError("predictive candidate supports 7D delta with TVE off")
+        if rt.action_mode != "delta" or rt.D != 7 or rt.gcol != 6:
+            raise ValueError("predictive candidate supports 7D delta only")
         out = nominal.copy()
         self.last_nominal = nominal.copy()
         if u1-u0 <= 1.+1e-9:
