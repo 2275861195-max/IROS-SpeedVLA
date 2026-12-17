@@ -30,9 +30,9 @@ Seven tasks from the official Atomic-Seen list, not all 365:
 
 Use official frozen pi0.5 and GR00T-N1.5 trained weights. Native screen all seven (20 starts/task/policy, predeclared 65% gate); retain and report exclusions. Independent test 30 starts/task on eligible tasks, matched starts across methods. No post-hoc selection based on the new algorithm's gain. Calibrate gripper time, action channel mapping and controller units before transfer. Start with one policy and two tasks; only scale after native and accelerated interface acceptance. See ENVIRONMENT_SETUP.md. Official IDs: https://robocasa.ai/docs/build/html/tasks/atomic_tasks.html
 
-## 3. CALVIN (long-horizon accumulation)
+## 3. CALVIN (optional long-horizon accumulation; not assigned)
 
-Proposed third benchmark, not yet a runnable predictive adapter. Motivation: FreeSpeed evaluates frozen pi0.5 on CALVIN ABC→D (1000 five-instruction sequences, Appendix A7); the same frozen SFT checkpoint is publicly available from RLinf. Our restricted experiment is a mechanism/generalization test, **not the official full CALVIN score**. Sources:
+Optional extension only. Do not install or launch CALVIN as part of the current assignment. LIBERO + RoboCasa365 are the two priority benchmarks; review whether another environment answers a distinct unresolved research question before authorizing CALVIN. Not yet a runnable predictive adapter. Motivation: FreeSpeed evaluates frozen pi0.5 on CALVIN ABC→D (1000 five-instruction sequences, Appendix A7); the same frozen SFT checkpoint is publicly available from RLinf. Our restricted experiment is a mechanism/generalization test, **not the official full CALVIN score**. Sources:
 - https://arxiv.org/abs/2610.05734
 - https://github.com/mees/calvin
 - https://rlinf.readthedocs.io/en/latest/rst_source/examples/embodied/calvin.html
