@@ -49,3 +49,6 @@ Use docs/REPRESENTATIVE_TASKS.md for commands. This implementation is translatio
 3. Baseline clipping/trust/smoothness alone versus full response term, to isolate benefit of prediction.
 4. If private LM outperforms the independent candidate, integrate its exact proposal under the same trust/response objective only after private golden parity; compare LM, LM+M2, LM+M3, full. Do not infer benefits from surrogate test scores.
 5. Evaluate common-start unconditional SR, speed–success Pareto, paired CI, control time, end-to-end time, solver iterations, fallbacks and response prediction error. If no improvement over the strong simple baseline, simplify rather than manufacture complexity.
+
+## CPU audit (2026-12-17)
+The exact Git blob of predictive_response.py (`feaddead260bf07d143eed21b9ec2af00f6190b8`) was copied to the local CPU environment and checked: causal fit, unexcited rejection, lifted-map vs direct recurrence, constrained QP and unstable-model fallback passed. Synthetic fitted coefficients were [0.5499901, -0.14999319, 0.59999712] for ground truth [0.55, -0.15, 0.60]; QP test projected KKT residual 9.87e-8. These are mathematical toy tests, not task results. Full repo pytest, two Retimer integration tests, actual runtime and private LM parity remain pending. The local environment could not resolve github.com to clone the repository.
