@@ -1,6 +1,6 @@
 # 博士生当前任务：先验证新模块，再做新 Benchmark（优先执行）
 
-**更新：以 [BENCHMARK_SCOPE.md](BENCHMARK_SCOPE.md) 和根 README 为最新执行口径。此前 TVE 已有实验，按原始记录审核后复用；默认四个新增方法（含单步消融），四任务 pilot 共 160 局；CALVIN 代表序列仅为可选储备。不再默认重跑 TVE-only。**
+**更新：以 [EXPERIMENT_EXECUTION_PLAN.md](EXPERIMENT_EXECUTION_PLAN.md) 为最新批次、数量、倍率及环境的执行口径；本页旧命令仅供参考。此前 TVE 已有实验，按原始记录审核后复用；默认四个新增方法（含单步消融），四任务 pilot 共 160 局；CALVIN 代表序列仅为可选储备。不再默认重跑 TVE-only。**
 
 本页原为任务指令，优先于旧 P0–P4 手册中的重复采集、TVE 默认关闭等安排。我们已有 LIBERO 上 π0.5 和 Fast-WAM 的 FW-11 实验资产；不默认再做 480 局旧 baseline，也不默认全跑 40 tasks。新代码没有真实策略效果证据，第一优先级是验证新模块本身。
 
@@ -14,7 +14,7 @@
 - 如果原历史 seed key=0，下面的默认命令可用；否则按实际 seed 修改 --key 或 seed 实现，记录变更。不要因为复用数据而改变冻结 policy 或控制器。
 
 ## 1. 第一优先级：LIBERO 新模块验证
-先四任务 pilot，再固定 10 个代表任务（configs/representative_tasks.yaml），先 π0.5，再复用原 Fast-WAM runner。开发 init 0–9；确认 init 10–19（与开发互斥，默认历史 key0；按已审核的共同历史起点预先冻结）。每个阶段 100 starts/policy。只跑新增方法；历史 Native、Uniform、FW-11 按条件匹配复用。
+先四任务 pilot，再固定 10 个代表任务（configs/representative_tasks.yaml），先 π0.5，再复用原 Fast-WAM runner。开发 init 0–9；确认 init 10–29（与开发互斥，默认历史 key0；按已审核的共同历史起点预先冻结）。正式确认 200 starts/policy。只跑新增方法；历史 Native、Uniform、FW-11 按条件匹配复用。
 
 | 方法 | 作用 |
 |---|---|
@@ -44,15 +44,15 @@ python scripts/plan_response_runs.py --phase module-confirm --out runs/module_co
 # 审核开发结果并冻结参数之后才运行：
 bash runs/module_confirm.sh
 ```
-默认每阶段 4 methods × 10 tasks × 10 starts = 400 新局；没有旧 baseline 方法。若某些旧配对记录缺失，优先用 run_libero.py 只补对应 task/init/method；--include-controls 是明确授权整批补齐控制组的备选，不默认打开。不要用独立数据调 confirm 参数。可先以 2 个任务 smoke，再跑十任务；确认集若证据不够再扩到预先声明的 20–29，前提是对应控制组存在或补齐。
+旧 module-dev 默认 400 局，当前先 module-pilot 160 局；正式确认用显式 --methods 选择 A2 三个公开方法（600 局）加私有 LM 200 局；没有旧 baseline 方法。若某些旧配对记录缺失，优先用 run_libero.py 只补对应 task/init/method；--include-controls 是明确授权整批补齐控制组的备选，不默认打开。不要用独立数据调 confirm 参数。可先以 2 个任务 smoke，再跑十任务；确认集 10–29 必须与开发集互斥，并匹配历史控制组。
 
 ### Fast-WAM
-已有历史 FW-11 和 native 数据同样复用。使用原实验的 pinned runner/checkpoint、H/N、noise protocol 和 task/init。先用同一 2-task smoke 验证新的组合接口，接入确认后用相同十任务开发/确认。当前 run_libero.py 是 π0.5 server 专用，不应冒充 Fast-WAM runner；已有 Fast-WAM runner 需由博士生或仓库维护者接入 Retimer / after-step observe。7D delta、位置单位、gripper sign、限幅全部校准后才能启用。若暂未接通，先交付 π0.5 结果和明确 blocker。
+已有历史 FW-11 和 native 数据同样复用。使用原实验的 pinned runner/checkpoint、H/N、noise protocol 和 task/init。先用同一 2-task smoke 验证新的组合接口，接入确认后仅运行冻结完整算法与 LM 的两个速度条件，不重复开发或消融。当前 run_libero.py 是 π0.5 server 专用，不应冒充 Fast-WAM runner；已有 Fast-WAM runner 需由博士生或仓库维护者接入 Retimer / after-step observe。7D delta、位置单位、gripper sign、限幅全部校准后才能启用。若暂未接通，先交付 π0.5 结果和明确 blocker。
 
 交付：按方法给出原始数据和匹配率、全部起点 SR、paired SR difference/CI、实际控制步速比、端到端时长、query 数、fallback/solver time、失败视频。先比较完全相同的 TVE 速度计划，避免把降低倍率的收益归因于 M2/M3。真实响应预测误差和多步消融仅对最有希望的候选追加，E0–E4 不作为全面重跑的前置条件。
 
 ## 2. 第二优先级：新 Benchmark RoboCasa365
-LIBERO 新模块结果得到后再扩大；准备官方环境/权重可并行，但不盲目进行整批 GPU 评测。沿用 REPRESENTATIVE_TASKS.md 的七个预注册任务。GR00T-N1.5 与 π0.5 各自匹配的官方训练权重，先 native screening 20 starts/task；SR>=65% 进入主表，保留被排除任务结果。独立测试 30 starts/task。新环境没有历史基线时，Native/Uniform/calibrated FW/TVE/预测单独/组合完整都需要运行；若 LIBERO 的候选被否定，则不强推它。先 2x/3x，按实际速度匹配比较。
+LIBERO 新模块结果得到后再扩大；准备官方环境/权重可并行，但不盲目进行整批 GPU 评测。沿用 REPRESENTATIVE_TASKS.md 的七个预注册任务。GR00T-N1.5 与 π0.5 各自匹配的官方训练权重，先 native screening 20 starts/task；SR>=65% 进入主表，保留被排除任务结果。独立测试 30 starts/task。新环境没有历史基线时，Native/Uniform 先跑，再 calibrated FW/TVE/LM/完整算法两个速度条件；若 LIBERO 的候选被否定，则不强推它。先 2x/3x，按实际速度匹配比较。
  
 RoboCasa 是不同 controller/action space，不能把 LIBERO 的 7D delta / 0.05m / 11 rows 直接复制。验证 12D schema、分离 arm 与 base/torso/mode、按物理夹爪响应校准窗口、确保其他通道保持官方协议。当前组合接口仅 LIBERO 7D；RoboCasa runner 与真实适配尚待实现/核实。先 OpenDrawer + 普通搬运任务做小样本 smoke，再进入七任务筛选与正式评测。
 
