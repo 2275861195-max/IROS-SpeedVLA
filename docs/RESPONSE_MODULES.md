@@ -1,6 +1,6 @@
 # Response-aware candidates: M2 / M3
 
-Status: experimental primitives, not an integrated policy or a validated algorithm. Keep existing FW-11/TVE untouched. No private LM implementation or scores are included.
+Status: first-order primitives below remain ablations. Second-order and horizon optimization now have an opt-in LIBERO integration, not yet validated on real policy. See REPRESENTATIVE_TASKS.md and PREDICTIVE_ALGORITHM.md. Keep existing FW-11/TVE untouched. No private LM implementation or scores are included.
 
 ## M2: causal response identification
 
@@ -29,5 +29,5 @@ Neither module changes source cursor, coverage, gripper command, protection wind
 3. Add an optional hook in Retimer.step after float64 nominal computation and before float32 cast. No hook means identical existing outputs. Do not use rounded StepResult.action as the reference for exact parity.
 4. In LIBERO adapter capture pre/post pose and actual post-limit command every step; update M2 after execution. Do not reuse TVE's segment-only measurement cadence. Confirm position unit and coordinate convention empirically. Initial candidate only translation, other channels retain baseline.
 5. Define the desired response causally and compare native-reference oracle separately; no future policy calls, simulator rollback or privileged state in deployment methods.
-6. Run old golden tests plus exact private LM parity, reset/chunk/window/fractional/clipping tests and true policy smoke before enabling new CLI methods. Existing CLI does not yet support these candidates.
+6. Run old golden tests plus exact private LM parity, reset/chunk/window/fractional/clipping tests and true policy smoke before enabling new CLI methods. Existing CLI now supports the independent second-order predictive1/predictive candidates; private LM nested variants remain unimplemented.
 7. Then follow RESPONSE_EXPERIMENT_RUNBOOK.md P3/P4. Do not present candidate as final until independently measured gains.
