@@ -1,0 +1,39 @@
+# Pre-registered representative task protocol. Not an official full-suite score.
+# LIBERO order verified against upstream pinned task map.
+libero:
+  # Historical 8-task pilot remains available for continuity.
+  pilot:
+    libero_spatial: [0, 3]
+    libero_object: [0, 5]
+    libero_goal: [2, 6]
+    libero_10: [0, 4]
+  representative:
+    libero_spatial: [0, 4]  # normal placement vs confined extraction
+    libero_object: [0, 7]   # soup vs milk: different object geometry
+    libero_goal: [0, 2, 7, 9] # drawer, high bottle, knob, constrained rack
+    libero_10: [3, 5]       # manipulation sequence and precise book placement
+  dev: {init: "0-9", key: 0}
+  test: {init: "10-29", key: 1}
+robocasa365:
+  version: "1.0.1"
+  split: atomic_seen
+  # Freeze the list before evaluating accelerated methods.
+  primary:
+    - PickPlaceCounterToStove
+    - PickPlaceCounterToCabinet
+    - OpenDrawer
+    - CloseFridge
+    - SlideDishwasherRack
+    - TurnOffStove
+  control:
+    - PickPlaceSinkToCounter
+  native_screen: {episodes_per_task: 20, min_success: 0.65}
+  independent_test: {episodes_per_task: 30}
+  # Both policy-specific and common eligible sets must be disclosed.
+  policies: [gr00t_n1_5, pi05]
+  # Official target list: https://robocasa.ai/docs/build/html/tasks/atomic_tasks.html
+optional_precision:
+  benchmark: robomimic
+  tasks: [Square, ToolHang]
+  policy: pretrained_diffusion_policy
+  status: blocked_until_checkpoint_and_native_parity
