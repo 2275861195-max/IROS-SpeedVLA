@@ -45,6 +45,8 @@ These replace old alias names (PnPCounterToCab, OpenSingleDoor, etc.). Verify ta
 
 ## What the new code can actually run
 
+**Current priority:** see [NEW_MODULE_FIRST.md](NEW_MODULE_FIRST.md) for module-dev/module-confirm, historical data reuse, and the combined fixed TVE + predictive methods. The older commands below are fallback/ablation recipes, not the default batch.
+
 LIBERO only (7D delta, fixed FW-11, TVE off): `predictive1@3` (horizon 1) and `predictive@3` (horizon <=4). Both use online second-order response fit; the latter sees existing compressed suffix in current chunk only, stops at executed gripper change, executes first optimized action then replans. They are independent predictive alternatives built on FW-11, **not yet private-LM upgrades**. The private LM is a required separate strong baseline; exact nested comparison needs a private proposal adapter and parity before claims of improvement over LM. Model/solver parameters in code are initial dev settings, not validated values.
  
 ```bash
