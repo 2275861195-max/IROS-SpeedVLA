@@ -49,10 +49,12 @@ LIBERO only (7D delta, fixed FW-11, TVE off): `predictive1@3` (horizon 1) and `p
  
 ```bash
 python -m pytest tests/modules/test_predictive_response.py -q
-python scripts/run_libero.py --methods native fw11@3 predictive1@3 predictive@3 --suites libero_goal --tasks 2 --inits 0-1 --key 0 --seeded --out runs/predictive_smoke.csv
+python scripts/run_libero.py --methods native fw11@3 predictive1@3 predictive@3 --suites libero_goal --tasks 2 --inits 0-1 --key 0 --seeded --out runs/predictive_smoke.csv --trace-dir runs/predictive_smoke_trace
 mkdir -p runs
 python scripts/plan_response_runs.py --phase predictive-dev --out runs/predictive_dev > runs/predictive_dev.sh
 bash runs/predictive_dev.sh
 python scripts/plan_response_runs.py --phase predictive-confirm --out runs/predictive_confirm > runs/predictive_confirm.sh
 ```
 Only run confirm after dev config freeze, CPU parity, real-weight canary and module telemetry review. The commands do not include the private LM or external baselines; add those separately once their official/private adapters are validated. Keep raw per-start comparisons, including all failed starts and wall time. No GPU run has been verified here.
+
+The predictive command generator enables per-episode JSON traces under the output directory. Keep these and the manifest private. The trace's applied_arm is the expected normalized command after the configured +/-4 input clip, not an independently sensed motor command; verify the controller mapping during P0.
