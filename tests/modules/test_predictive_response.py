@@ -82,3 +82,27 @@ def test_identified_preview_keeps_gripper_and_protected_step():
     r=rt.step()
     assert r.u1-r.u0==1
     np.testing.assert_allclose(r.action[:6],a[3,:6],atol=1e-7)
+
+
+@pytest.mark.parametrize("rates", ["2/3", "3/2", "2.5/3"])
+def test_fixed_tve_composition_preserves_cursor_and_windows(rates):
+    plain = make_retimer("tve@"+rates)
+    combined = make_retimer("tve_predictive@"+rates)
+    combined.response.model.theta = np.array([.5,-.1,.6])
+    combined.response.model.history = [np.zeros(3),np.zeros(3)]
+    for chunk in range(6):
+        a = np.zeros((10,7))
+        a[:,:3] = .18
+        a[:,6] = -1 if chunk in (0,4,5) else 1
+        for rt in (plain,combined):
+            rt.new_chunk(a)
+        while not plain.needs_query():
+            x,y = plain.step(),combined.step()
+            assert (x.u0,x.u1,x.row,x.e_left,x.v)==(y.u0,y.u1,y.row,y.e_left,y.v)
+            assert x.action[6]==y.action[6]
+            if x.u1-x.u0 <= 1.+1e-9:
+                np.testing.assert_array_equal(x.action,y.action)
+            for rt,r in ((plain,x),(combined,y)):
+                rt.executed(r.action[-1])
+        assert combined.needs_query()
+    assert [d["rate"] for d in plain.decisions]==[d["rate"] for d in combined.decisions]
