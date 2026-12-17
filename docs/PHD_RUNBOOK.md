@@ -13,12 +13,14 @@ cd IROS-SpeedVLA
 # 1. 拉取上游仓库到 external/（也可按需只跑 --libero 或 --robocasa）
 bash scripts/setup_repos.sh --all
 
-# 2. 安装本诊断包（轻量，仅依赖 numpy/pyyaml）
-pip install -e ".[video]"
+# 2. 安装本仓库（轻量，仅依赖 numpy/pyyaml）
+pip install -e ".[video,dev]"
 
-# 3. 本地 CPU 单元测试（< 3 秒，确保本仓库零 Bug）
-python -m unittest discover -s tests -v
+# 3. 本地 CPU 测试（约 1 分钟）
+python -m pytest
 ```
+
+LIBERO 客户端（Python 3.8）和 π0.5 服务端的完整安装步骤、版本号和仿真一致性检查见 [README 第 3 节](../README.md#3-装环境)。
 
 上游各环境依赖建议保留在各自隔离的 conda/uv 环境中，只需在对应环境中执行 `pip install -e . --no-deps` 即可导入 `speedvla_diag`：
 - **LIBERO + $\pi_{0.5}$**：`external/LIBERO` + `external/openpi`（官方权重 `gs://openpi-assets/checkpoints/pi05_libero` 或 `lerobot/pi05_libero_finetuned`）
@@ -40,13 +42,16 @@ python scripts/check_env.py --target libero --test-rollback --openpi-port 8000
 python scripts/check_env.py --target robocasa --test-rollback --groot-port 5555
 ```
 
-验收标准：输出 JSON 中 `rollback_pos_diff_m < 1e-6` 且对应策略服务器 `reachable: true`。
+验收标准：输出 JSON 中 `libero_rollback_check` 的 `ok` 为 `true`（手的位置和手指开度的误差都小于 1e-6），且对应策略服务器 `reachable: true`。
+
+- **π0.5 服务端请用 `scripts/serve_pi05_seeded.py` 启动**（README 第 3.2 节）。openpi 自带的服务端每次噪声不同，E1、E2、E3 的配对比较就不成立。
+- RoboCasa 的存档和回滚还没有测过，已知的风险见 [STAGE1_DIAGNOSTICS.md](STAGE1_DIAGNOSTICS.md)。
 
 ---
 
 ## Step 3：分批运行阶段 1 诊断实验（建议先 LIBERO，再 RoboCasa）
 
-完整命令示例见 [`scripts/run_all_stage1_examples.sh`](../scripts/run_all_stage1_examples.sh)。执行顺序如下：
+完整命令示例见 [`scripts/run_all_stage1_examples.sh`](../scripts/run_all_stage1_examples.sh)。夹爪窗口默认是 7/11（`pcr`）；要和 FW-11 的结果比较，加 `--windows 11 11`。执行顺序如下：
 
 1. **Batch 1 — LIBERO + $\pi_{0.5}$（零新环境成本，优先出数）**：
    - `E0`：8 个代表任务（见 `configs/stage1_libero.yaml`）× 10 inits，$1\times/2\times/3\times/4\times$，确认残余掉点与物理偏离；
@@ -56,7 +61,7 @@ python scripts/check_env.py --target robocasa --test-rollback --groot-port 5555
 2. **Batch 2 — RoboCasa + GR00T / $\pi_{0.5}$（新问题发现主战场）**：
    - 先跑 `--exp screen` 对 12 个候选 Atomic-Seen 任务做 Native $1\times$ 摸底（15 episodes/任务），**只保留 SR ≥ 65% 的任务进入 E0/E1/E2/E3**；
    - 在入选任务上跑 E0（含无夹爪保护与 FW-11 对照）、E1-Oracle、E2 和 E3。
-3. **历史基线参考**：若需复现旧版 TVE v0.2 或 FW-11/PCR，完整原代码保留在 `legacy/tve_v02/`。
+3. **FW-11 和 TVE 的整局评测**：用 `scripts/run_libero.py`，见 README 第 4、5 节。旧版原代码保留在 `legacy/tve_v02/`，只用来对照。
 
 ---
 

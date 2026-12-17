@@ -134,31 +134,45 @@ class LiberoEnvAdapter(EnvAdapter):
         return bool(self.env.check_success())
 
     def save_state(self) -> Dict[str, Any]:
-        ctrl_state = None
-        if self.env.robots:
-            ctrl = self.env.robots[0].controller
-            ctrl_state = {
-                "goal_pos": copy.deepcopy(getattr(ctrl, "goal_pos", None)),
-                "goal_ori": copy.deepcopy(getattr(ctrl, "goal_ori", None)),
-            }
+        """Everything a later `restore_state` needs to make the same commands give the same motion.
+
+        The MuJoCo state alone is not enough. The gripper keeps its own finger target (`current_action`), which
+        ramps by a fixed amount per simulator step: without restoring it, a look-ahead that closes the gripper
+        leaves the fingers half closed for the real run. The environment also counts its steps and refuses to
+        continue after 1000 of them, look-ahead steps included.
+        """
+        inner = self.env.env  # the robosuite environment inside LIBERO's wrapper
+        data = getattr(self.env.sim.data, "_data", self.env.sim.data)
         return {
             "mj_state": copy.deepcopy(self.env.sim.get_state()),
-            "ctrl_state": ctrl_state,
+            "ctrl": np.array(data.ctrl),
+            "qacc_warmstart": np.array(data.qacc_warmstart),
+            "clock": (inner.timestep, inner.cur_time, inner.done),
+            "robots": [
+                {
+                    "goal_pos": copy.deepcopy(robot.controller.goal_pos),
+                    "goal_ori": copy.deepcopy(robot.controller.goal_ori),
+                    "gripper_action": copy.deepcopy(robot.gripper.current_action),
+                }
+                for robot in self.env.robots
+            ],
             "last_obs": copy.deepcopy(self._last_obs),
         }
 
     def restore_state(self, state: Dict[str, Any]) -> Dict[str, Any]:
+        inner = self.env.env
+        data = getattr(self.env.sim.data, "_data", self.env.sim.data)
         self.env.sim.set_state(copy.deepcopy(state["mj_state"]))
+        data.ctrl[:] = state["ctrl"]
+        for robot, saved in zip(self.env.robots, state["robots"]):
+            robot.controller.goal_pos = copy.deepcopy(saved["goal_pos"])
+            robot.controller.goal_ori = copy.deepcopy(saved["goal_ori"])
+            robot.gripper.current_action = copy.deepcopy(saved["gripper_action"])
+        inner.timestep, inner.cur_time, inner.done = state["clock"]
         self.env.sim.forward()
-        if self.env.robots and state.get("ctrl_state") is not None:
-            ctrl = self.env.robots[0].controller
-            if state["ctrl_state"]["goal_pos"] is not None:
-                ctrl.goal_pos = copy.deepcopy(state["ctrl_state"]["goal_pos"])
-            if state["ctrl_state"]["goal_ori"] is not None:
-                ctrl.goal_ori = copy.deepcopy(state["ctrl_state"]["goal_ori"])
-        obs = self.env._get_observations(force_update=True)
-        self._last_obs = obs
-        return obs
+        data.qacc_warmstart[:] = state["qacc_warmstart"]  # after forward(), which overwrites it
+        self._last_obs = copy.deepcopy(state["last_obs"])
+        return self._last_obs
 
     def get_render_frame(self, obs: Optional[Dict[str, Any]] = None) -> Optional[np.ndarray]:
         o = obs if obs is not None else self._last_obs

@@ -34,21 +34,35 @@ def _check_port(host: str, port: int, timeout: float = 1.5) -> bool:
 
 
 def _test_libero_rollback() -> dict:
+    """Same 12 commands twice from the same state, the second time after a 9-step look-ahead that was rolled back."""
     try:
         from speedvla_diag.adapters.libero_adapter import LiberoEnvAdapter
 
         env = LiberoEnvAdapter("libero_spatial", task_id=0, resolution=128)
         env.reset(init_id=0)
+        # The gripper closes: its own finger target must be rolled back too, not only the MuJoCo state.
+        act = np.array([0.5, -0.3, -0.2, 0.0, 0.1, -0.1, 1.0], dtype=np.float32)
         saved = env.save_state()
-        act = np.array([0.5, -0.3, 0.2, 0.0, 0.1, -0.1, -1.0], dtype=np.float32)
-        env.step(act)
-        p1 = env.get_proprio().eef_pos.copy()
+
+        def run() -> np.ndarray:
+            out = []
+            for _ in range(12):
+                p = env.get_proprio(env.step(act)[0])
+                out.append([*p.eef_pos, p.gripper_opening])
+            return np.array(out)
+
+        plain = run()
         env.restore_state(saved)
-        env.step(act)
-        p2 = env.get_proprio().eef_pos.copy()
+        for _ in range(9):
+            env.step(act)
+        env.restore_state(saved)
+        diff = np.abs(run() - plain).max(axis=0)
         env.close()
-        err = float(np.linalg.norm(p1 - p2))
-        return {"ok": err < 1e-6, "rollback_pos_diff_m": err}
+        return {
+            "ok": bool(diff.max() < 1e-6),
+            "rollback_pos_diff_m": float(diff[:3].max()),
+            "rollback_gripper_diff_m": float(diff[3]),
+        }
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
 

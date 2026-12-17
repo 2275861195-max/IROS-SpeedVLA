@@ -486,11 +486,13 @@ def run_e3_counterfactual_fork(
     drift_thresh_m: float = 0.020,
     max_forks: int = 3,
     use_gripper_window: bool = True,
+    close_window: int = 7,
+    open_window: int = 11,
 ) -> List[Dict[str, Any]]:
     """E3: Same-state counterfactual fork (Continue Remaining Chunk vs. Truncate & Requery)."""
     obs = env.reset(init_id=init_id)
     policy.reset(seed=seed)
-    gw = GripperWindowState()
+    gw = GripperWindowState(close_window=close_window, open_window=open_window)
     fork_results: List[Dict[str, Any]] = []
 
     step_count = 0

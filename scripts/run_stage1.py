@@ -8,6 +8,7 @@ import json
 import pathlib
 from typing import List
 
+from pcr.adapters.libero import MAX_STEPS
 from speedvla_diag.interventions import (
     compute_action_coverage_audit,
     run_diagnostic_episode,
@@ -74,7 +75,7 @@ def main() -> None:
     parser.add_argument("--init-start", type=int, default=0)
     parser.add_argument("--init-end", type=int, default=9)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--max-steps", type=int, default=300)
+    parser.add_argument("--max-steps", type=int, default=None, help="Default: the limit of the LIBERO suite (220/280/300/520); 300 on RoboCasa.")
     # Physics perturbations (LIBERO boundary stress tests)
     parser.add_argument("--executor-limit", type=float, default=4.0)
     parser.add_argument("--pad-friction", type=float, default=None)
@@ -84,12 +85,17 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=3.0)
     parser.add_argument("--coverage", type=int, default=None)
     parser.add_argument("--no-gripper-window", action="store_true")
+    parser.add_argument("--windows", type=int, nargs=2, default=[7, 11], metavar=("CLOSE", "OPEN"),
+                        help="Source rows at native speed after a gripper flip. FW-11 is 11 11; the default 7 11 is PCR.")
     parser.add_argument("--oracle-c-candidates", type=int, default=24)
     parser.add_argument("--ramp-steps", type=int, default=4)
     parser.add_argument("--drift-thresh", type=float, default=0.020)
     parser.add_argument("--output-dir", type=pathlib.Path, required=True)
     parser.add_argument("--save-videos", type=int, default=0, help="Save up to N failure videos per condition.")
     args = parser.parse_args()
+    if args.max_steps is None:
+        args.max_steps = MAX_STEPS[args.suite] if args.benchmark == "libero" else 300
+    close_window, open_window = args.windows
 
     env = _build_env(args)
     policy = _build_policy(args)
@@ -113,6 +119,8 @@ def main() -> None:
                     init_id=init_id,
                     seed=args.seed,
                     max_steps=args.max_steps,
+                    close_window=close_window,
+                    open_window=open_window,
                     speed=1.0,
                     use_gripper_window=False,
                     record_native_reference=False,
@@ -125,7 +133,7 @@ def main() -> None:
                 for cov in (None, 5):
                     if spd == 1.0 and cov is not None:
                         continue
-                    cond = f"s{spd:g}_cov{cov or 'def'}_{'gw' if use_gw else 'nogw'}"
+                    cond = f"s{spd:g}_cov{cov or 'def'}_{f'gw{close_window}-{open_window}' if use_gw else 'nogw'}"
                     vids_saved = 0
                     for init_id in init_ids:
                         summary, _, frames = run_diagnostic_episode(
@@ -140,6 +148,8 @@ def main() -> None:
                             init_id=init_id,
                             seed=args.seed,
                             max_steps=args.max_steps,
+                            close_window=close_window,
+                            open_window=open_window,
                             speed=spd,
                             coverage=cov,
                             use_gripper_window=use_gw and spd > 1.0,
@@ -177,6 +187,8 @@ def main() -> None:
                         init_id=init_id,
                         seed=args.seed,
                         max_steps=args.max_steps,
+                        close_window=close_window,
+                        open_window=open_window,
                         speed=args.speed,
                         coverage=args.coverage,
                         e1_mode=mode,  # type: ignore[arg-type]
@@ -222,6 +234,8 @@ def main() -> None:
                         init_id=init_id,
                         seed=args.seed,
                         max_steps=args.max_steps,
+                        close_window=close_window,
+                        open_window=open_window,
                         speed=spd,
                         coverage=args.coverage,
                         schedule_kind=skind,  # type: ignore[arg-type]
@@ -254,6 +268,8 @@ def main() -> None:
                         init_id=init_id,
                         seed=args.seed,
                         max_steps=args.max_steps,
+                        close_window=close_window,
+                        open_window=open_window,
                         speed=args.speed,
                         coverage=cov_val,
                         use_gripper_window=use_gw,
@@ -270,6 +286,8 @@ def main() -> None:
                     init_id=init_id,
                     seed=args.seed,
                     max_steps=args.max_steps,
+                    close_window=close_window,
+                    open_window=open_window,
                     speed=args.speed,
                     coverage=args.coverage or 9,
                     drift_thresh_m=args.drift_thresh,

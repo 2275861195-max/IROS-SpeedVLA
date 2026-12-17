@@ -42,9 +42,10 @@ class OpenPiWebSocketPolicy(PolicyAdapter):
         self.native_exec_len = int(native_exec_len)
         self.action_dim = 7 if benchmark == "libero" else 12
         self._seed = 0
+        self._query = 0
 
     def reset(self, seed: int = 0) -> None:
-        self._seed = int(seed)
+        self._seed, self._query = int(seed), 0
 
     def predict_chunk(self, obs: Dict[str, Any], instruction: str) -> np.ndarray:
         if self.benchmark == "libero":
@@ -93,6 +94,11 @@ class OpenPiWebSocketPolicy(PolicyAdapter):
                 ),
                 "prompt": str(instruction),
             }
+        if self.benchmark == "libero":
+            # Fixes the policy noise of this query when the server is scripts/serve_pi05_seeded.py.
+            # openpi's own server ignores the key; two arms then never see the same noise.
+            payload["retime_seed"] = np.asarray([self._seed, self._query], dtype=np.int32)
+            self._query += 1
         out = self.client.infer(payload)
         chunk = np.asarray(out["actions"], dtype=np.float32)
         return chunk[: self.chunk_horizon]

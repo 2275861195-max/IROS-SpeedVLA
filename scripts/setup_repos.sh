@@ -30,8 +30,9 @@ clone_if_missing() {
 }
 
 if [[ "$MODE" == "--libero" || "$MODE" == "--all" ]]; then
-  clone_if_missing "LIBERO" "https://github.com/Lifelong-Robot-Learning/LIBERO.git"
-  clone_if_missing "openpi" "https://github.com/Physical-Intelligence/openpi.git"
+  # The versions behind our recorded runs; scripts/check_sim.py reproduces them step by step.
+  clone_if_missing "LIBERO" "https://github.com/Lifelong-Robot-Learning/LIBERO.git" "f78abd68ee283de9f9be3c8f7e2a9ad60246e95c"
+  clone_if_missing "openpi" "https://github.com/Physical-Intelligence/openpi.git" "15a9616a00943ada6c20a0f158e3adb39df2ccac"
   clone_if_missing "FastWAM" "https://github.com/yuantianyuan01/FastWAM.git" "7faa71108368fbb3b6885649f112af607427a2d4"
 fi
 
