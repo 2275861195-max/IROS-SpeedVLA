@@ -1,5 +1,7 @@
 # 博士生 GPU 服务器执行手册（Stage-1 Zero-Training Diagnostics）
 
+> 新的执行实验以 [代表任务清单](REPRESENTATIVE_TASKS.md) 和 [P0–P4 总手册](RESPONSE_EXPERIMENT_RUNBOOK.md) 为准。RoboCasa 只筛选七个预注册任务，不默认全跑。
+
 本手册面向 GPU 服务器端的阶段 1 **零训练诊断实验**（先不训练任何神经网络，也不固定最终算法模块）。所有脚本支持断点和独立目录输出。
 
 ---
@@ -59,7 +61,7 @@ python scripts/check_env.py --target robocasa --test-rollback --groot-port 5555
    - `E2`：在低摩擦重酒瓶（`libero_goal` task 2，`--pad-friction 0.5 --mass-scale 40.0`）和 `col1.15` 上跑严格等总时间 `step` vs. `trapezoid` vs. `scurve` vs. `slow_ceiling_1p5x`；
    - `E3`：跑 `static_u3 / u6 / u9` + `dyn_trunc` + 同中间状态配对分叉 `e3_forks_*.jsonl`。
 2. **Batch 2 — RoboCasa + GR00T / $\pi_{0.5}$（新问题发现主战场）**：
-   - 先跑 `--exp screen` 对 12 个候选 Atomic-Seen 任务做 Native $1\times$ 摸底（15 episodes/任务），**只保留 SR ≥ 65% 的任务进入 E0/E1/E2/E3**；
+   - 先跑 `--exp screen` 对 七个预注册 Atomic-Seen 任务做 Native 摸底（20 episodes/任务），**只保留 SR ≥ 65% 的任务进入 E0/E1/E2/E3**；
    - 在入选任务上跑 E0（含无夹爪保护与 FW-11 对照）、E1-Oracle、E2 和 E3。
 3. **FW-11 和 TVE 的整局评测**：用 `scripts/run_libero.py`，见 README 第 4、5 节。旧版原代码保留在 `legacy/tve_v02/`，只用来对照。
 
