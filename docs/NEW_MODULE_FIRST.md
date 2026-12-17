@@ -3,6 +3,8 @@
 本页是最新任务指令，优先于旧 P0–P4 手册中的重复采集、TVE 默认关闭等安排。我们已有 LIBERO 上 π0.5 和 Fast-WAM 的 FW-11 实验资产；不默认再做 480 局旧 baseline，也不默认全跑 40 tasks。新代码没有真实策略效果证据，第一优先级是验证新模块本身。
 
 ## 0. 只做必要验收
+
+环境安装统一入口：[ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)，含隔离环境、权重、固定上游提交、preflight 和已知阻碍。
 - 拉取 response-experiments-20261217 分支，记录 commit；按 README 配置真实 checkpoint。
 - 运行 python -m pytest，尤其 tests/modules/test_predictive_response.py；组合测试必须通过。
 - 复用原始逐局 CSV/JSONL、seed protocol、checkpoint hash、环境/控制器版本、native N/H、FW-11 窗口、实际限幅、任务起点和指标口径。历史数据私下取得，不提交公开仓库。
