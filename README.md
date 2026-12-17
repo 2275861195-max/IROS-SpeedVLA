@@ -1,6 +1,6 @@
 # SpeedVLA — collaborator quick start and experiment checklist
 
-**Start here.** This README is the current experiment protocol. Older runbooks are background, not additional tasks to run. Our goal is to improve the execution-speed / success-rate trade-off of a **frozen** robot policy, without retraining the policy. We already have historical LIBERO FW-11 results for pi0.5 and Fast-WAM and prior TVE experiments. First validate the **new M2/M3 modules and their combination with TVE**, then transfer the supported method to RoboCasa365 and CALVIN. Reuse compatible historical FW-11/TVE data; do not repeat problem-discovery experiments. [Current three-benchmark scope](docs/BENCHMARK_SCOPE.md) takes precedence over old runbooks.
+**Start here.** This README is the current experiment protocol. Older runbooks are background, not additional tasks to run. Our goal is to improve the execution-speed / success-rate trade-off of a **frozen** robot policy, without retraining the policy. We already have historical LIBERO FW-11 results for pi0.5 and Fast-WAM and prior TVE experiments. First validate the **new M2/M3 modules and their combination with TVE**, then transfer the supported method to RoboCasa365. CALVIN is optional, not an assigned experiment. Reuse compatible historical FW-11/TVE data; do not repeat problem-discovery experiments. [Current three-benchmark scope](docs/BENCHMARK_SCOPE.md) takes precedence over old runbooks.
 
 ## Module overview — what each component does and whether it needs training
 
@@ -74,7 +74,7 @@ The maximum preview is four control steps, limited by the current chunk and pred
 | 1 | Run new-module smoke and four-task pilot on real pi0.5 | 160 new pilot episodes, raw CSVs, step traces, paired statistics |
 | 2 | Review pilot with Bowen; freeze method/configuration; evaluate held-out LIBERO starts | independent confirmation, comparisons against simple compensation, ablations |
 | 3 | Run the same supported modules in the existing Fast-WAM LIBERO environment | paired comparison against historical Fast-WAM results |
-| 4 | Prepare and validate RoboCasa365 and CALVIN; evaluate representative subsets only after LIBERO review | native screening, calibrated executor, cross-environment results |
+| 4 | Prepare and validate RoboCasa365; evaluate representative subsets only after LIBERO review (CALVIN optional) | native screening, calibrated executor, cross-environment results |
 
 Stages 0 and 1 are the immediate assignment. You can prepare the new benchmark in parallel, but **do not launch all tasks, train VLA weights or train TVE now**. If an adapter or dependency is blocked, report it rather than invent results. The predictive candidates have not yet been validated end-to-end on real model weights.
 
@@ -233,13 +233,13 @@ Main success metric is unconditional success over the common planned starts. Rea
 | LIBERO | Fast-WAM | reuse existing environment, checkpoints, old FW-11 data; port the same retimer + after-step feedback to historical runner |
 | RoboCasa365 | pi0.5 | official RoboCasa checkpoint and isolated environment |
 | RoboCasa365 | GR00T-N1.5 | official RoboCasa checkpoint and isolated environment |
-| CALVIN | pi0.5 | frozen RLinf ABC→D SFT checkpoint; long-horizon chain transfer |
+| CALVIN (optional, do not launch yet) | pi0.5 | frozen RLinf ABC→D SFT checkpoint; long-horizon chain transfer only if needed |
 
 Fast-WAM: `bash scripts/setup_env.sh fastwam` pins source only. The original runner/environment is preferable. The current run_libero.py is pi0.5-only; do not run it pretending to use Fast-WAM. Confirm action representation, H/N and position scale before adding feedback.
 
 RoboCasa: follow [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) for source checkout, simulator/assets, official checkpoint downloads and model forks. GR00T dependency resolution and both policy adapters remain unverified. Use official native parity first. Seven tasks: PickPlaceCounterToStove, PickPlaceCounterToCabinet, OpenDrawer, CloseFridge, SlideDishwasherRack, TurnOffStove, PickPlaceSinkToCounter. Screen all seven at native speed, 20 starts/task/policy, retain all results; SR >=65% qualifies for the primary independent test (30 new starts per eligible task). Calibrate the gripper window and map arm channels separately from base/torso/mode. Do not copy 11 rows or 0.05m scaling blindly. Evaluate Native, Uniform, calibrated FW, TVE, verified LM, predictive and supported combined method on identical starts. Do not start all 365 tasks. Compare relative improvements within each benchmark/policy, not absolute SR across different benchmarks.
 
-CALVIN: use the frozen RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT checkpoint, scene D, and up to 100 preselected official five-instruction sequences, stratified by first task (grasp, drawer, slider, push, button/light). Preserve the full chain and report success@1–5 and average completed length, not an official all-1000-chain score. The existing CALVIN wrapper is baseline-only and not validated with M2/M3; follow [BENCHMARK_SCOPE.md](docs/BENCHMARK_SCOPE.md) for task selection, official environment references and port acceptance. No full suite by default. BiGym remains optional. LIBERO may expand to all 40 only after method freeze if a full-suite main result is needed and paired controls/resources permit.
+CALVIN is **not required for the current assignment**. Only if a specific long-horizon research question remains after LIBERO/RoboCasa review, use the frozen RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT checkpoint, scene D, and up to 100 preselected official five-instruction sequences, stratified by first task (grasp, drawer, slider, push, button/light). Preserve the full chain and report success@1–5 and average completed length, not an official all-1000-chain score. The existing CALVIN wrapper is baseline-only and not validated with M2/M3; follow [BENCHMARK_SCOPE.md](docs/BENCHMARK_SCOPE.md) for task selection, official environment references and port acceptance. No full suite by default. BiGym remains optional. LIBERO may expand to all 40 only after method freeze if a full-suite main result is needed and paired controls/resources permit.
 
 ## 7. Handoff and status
 
