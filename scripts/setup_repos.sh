@@ -37,14 +37,14 @@ if [[ "$MODE" == "--libero" || "$MODE" == "--all" ]]; then
 fi
 
 if [[ "$MODE" == "--robocasa" || "$MODE" == "--all" ]]; then
-  clone_if_missing "robocasa" "https://github.com/robocasa/robocasa.git"
+  clone_if_missing "robocasa" "https://github.com/robocasa/robocasa.git" "f970a0aac4675a7e97ed5771cade4ade7044b2af"
   clone_if_missing "robocasa-leaderboard" "https://github.com/robocasa-benchmark/leaderboard.git"
-  clone_if_missing "Isaac-GR00T" "https://github.com/NVIDIA/Isaac-GR00T.git"
-  clone_if_missing "robocasa-openpi" "https://github.com/robocasa-benchmark/openpi.git"
+  clone_if_missing "robocasa-groot" "https://github.com/robocasa-benchmark/Isaac-GR00T.git" "9d7d7a9eb7ad30bd8ce30448d9ab53a918b45b10"
+  clone_if_missing "robocasa-openpi" "https://github.com/robocasa-benchmark/openpi.git" "ca4c6d710db75e276bc7c866a57bd7e4aee5b6e8"
 fi
 
 echo ""
 echo "Done. Next steps:"
 echo "  1. Install this diagnostic package: pip install -e ."
-echo "  2. Install benchmark/policy environments in their dedicated venvs (see docs/PHD_RUNBOOK.md)."
+echo "  2. Install benchmark/policy environments in their dedicated venvs (see docs/ENVIRONMENT_SETUP.md)."
 echo "  3. Run preflight check: python scripts/check_env.py --target all"
