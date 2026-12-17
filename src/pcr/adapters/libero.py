@@ -67,6 +67,8 @@ def run_episode(env, suite, init_state, retimer, get_chunk, trace=None):
         last = obs
         obs, _, done, _ = env.step(r.action.tolist())
         retimer.executed(r.action[-1])
+        if retimer.response is not None:
+            retimer.response.observe(r.action, last['robot0_eef_pos'], obs['robot0_eef_pos'])
         rows += r.u1 - r.u0
         steps += 1
         if trace is not None:
