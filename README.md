@@ -1,6 +1,6 @@
 # SpeedVLA — collaborator quick start and experiment checklist
 
-**Start here.** This README is the current experiment protocol. Older runbooks are background, not additional tasks to run. Our goal is to improve the execution-speed / success-rate trade-off of a **frozen** robot policy, without retraining the policy. We already have historical LIBERO FW-11 results for pi0.5 and Fast-WAM and prior TVE experiments. First validate the **new M2/M3 modules and their combination with TVE**, then transfer the supported method to RoboCasa365. CALVIN is optional, not an assigned experiment. Reuse compatible historical FW-11/TVE data; do not repeat problem-discovery experiments. [Current three-benchmark scope](docs/BENCHMARK_SCOPE.md) takes precedence over old runbooks.
+**Start here.** This README is the current experiment protocol. Older runbooks are background, not additional tasks to run. Our goal is to improve the execution-speed / success-rate trade-off of a **frozen** robot policy, without retraining the policy. We already have historical LIBERO FW-11 results for pi0.5 and Fast-WAM and prior TVE experiments. First validate the **new M2/M3 modules and their combination with TVE**, then transfer the supported method to RoboCasa365. CALVIN is optional, not an assigned experiment. Reuse compatible historical FW-11/TVE data; do not repeat problem-discovery experiments. **[EXPERIMENT_EXECUTION_PLAN.md](docs/EXPERIMENT_EXECUTION_PLAN.md) is the authoritative detailed batch plan** (where to run, exact methods, speed settings, episode counts, commands and review gates). [Benchmark scope](docs/BENCHMARK_SCOPE.md) explains task selection.
 
 ## Module overview — what each component does and whether it needs training
 
@@ -72,9 +72,9 @@ The maximum preview is four control steps, limited by the current chunk and pred
 |---|---|---|
 | 0 | Set up LIBERO and pi0.5; run CPU tests and small historical parity checks | environment versions, test logs, two reproducibility canaries |
 | 1 | Run new-module smoke and four-task pilot on real pi0.5 | 160 new pilot episodes, raw CSVs, step traces, paired statistics |
-| 2 | Review pilot with Bowen; freeze method/configuration; evaluate held-out LIBERO starts | independent confirmation, comparisons against simple compensation, ablations |
-| 3 | Run the same supported modules in the existing Fast-WAM LIBERO environment | paired comparison against historical Fast-WAM results |
-| 4 | Prepare and validate RoboCasa365; evaluate representative subsets only after LIBERO review (CALVIN optional) | native screening, calibrated executor, cross-environment results |
+| 2 | Review pilot with Bowen; freeze method/configuration; run 200 held-out starts per method | A2 high-cap confirmation (800 including private LM), A3 frontier (1,200 additional) |
+| 3 | Transfer the frozen Full method to Fast-WAM at two speed conditions; no full ablation | 400 Full + 400 private LM rollouts, compatible controls reused |
+| 4 | RoboCasa365: native screen, then Native/Uniform@2,3 before adding calibrated modules and Full at two conditions | 280 screen episodes; up to 2,310 test episodes/policy |
 
 Stages 0 and 1 are the immediate assignment. You can prepare the new benchmark in parallel, but **do not launch all tasks, train VLA weights or train TVE now**. If an adapter or dependency is blocked, report it rather than invent results. The predictive candidates have not yet been validated end-to-end on real model weights.
 
@@ -193,18 +193,19 @@ This produces summary.csv, paired_episodes.csv, missing_pairs.csv and audit.json
 
 ### 4.4 Confirmation — only after reviewing the pilot
 
-Freeze the method and tuning on development data. Use ten preselected LIBERO tasks and independent init 10–19 (100 starts per method). See [configs/representative_tasks.yaml](configs/representative_tasks.yaml). Default generator evaluates all four new arms (400 episodes); use --methods to retain only agreed arms if pilot rules some out. Use a new scope and output directory. Run extra init 20–29 only if predeclared before inspecting extension outcomes.
+Freeze the method and tuning on development data. Use ten preselected LIBERO tasks and independent init 10–29 (200 starts per method). See [configs/representative_tasks.yaml](configs/representative_tasks.yaml). Use explicit --methods to run predictive1@3, predictive@3 and the selected Full cap3 schedule (600 public episodes), plus 200 private LM@3 separately. Run A3 frontier only after review; see EXPERIMENT_EXECUTION_PLAN.md. Use a new scope and output directory.
 
 ```bash
 mkdir -p runs/module_confirm
 python scripts/plan_response_runs.py --phase module-confirm \
+  --methods predictive1@3 predictive@3 tve_predictive@2/3 \
   --out runs/module_confirm/raw --scope-out runs/module_confirm/scope.csv \
   > runs/module_confirm/run.sh
 # After review and method freeze:
 bash runs/module_confirm/run.sh
 ```
 
-Compare FW-11 vs TVE; FW-11 vs predictive; TVE vs same-rate TVE+predictive; predictive vs combined at matched realized speed; and private fixed LM vs candidate. For M2/M3 claims, compare prediction accuracy and horizon 1 vs multi-step separately. A simple baseline may win; retain negative results.
+The command above illustrates open-slow TVE; replace its last arm with tve_predictive@3/2 if the opposite direction was frozen on dev. Compare FW-11 vs TVE; FW-11 vs predictive; TVE vs same-rate TVE+predictive; predictive vs combined at matched realized speed; and private fixed LM vs candidate. For M2/M3 claims, compare prediction accuracy and horizon 1 vs multi-step separately. A simple baseline may win; retain negative results.
 
 ## 5. Exactly what data to send back
 
@@ -235,9 +236,9 @@ Main success metric is unconditional success over the common planned starts. Rea
 | RoboCasa365 | GR00T-N1.5 | official RoboCasa checkpoint and isolated environment |
 | CALVIN (optional, do not launch yet) | pi0.5 | frozen RLinf ABC→D SFT checkpoint; long-horizon chain transfer only if needed |
 
-Fast-WAM: `bash scripts/setup_env.sh fastwam` pins source only. The original runner/environment is preferable. The current run_libero.py is pi0.5-only; do not run it pretending to use Fast-WAM. Confirm action representation, H/N and position scale before adding feedback.
+Fast-WAM: evaluate only the frozen Full at caps 2 and 3, and private LM at 2 and 3 if ready; no full module ablation. `bash scripts/setup_env.sh fastwam` pins source only. The original runner/environment is preferable. The current run_libero.py is pi0.5-only; do not run it pretending to use Fast-WAM. Confirm action representation, H/N and position scale before adding feedback.
 
-RoboCasa: follow [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) for source checkout, simulator/assets, official checkpoint downloads and model forks. GR00T dependency resolution and both policy adapters remain unverified. Use official native parity first. Seven tasks: PickPlaceCounterToStove, PickPlaceCounterToCabinet, OpenDrawer, CloseFridge, SlideDishwasherRack, TurnOffStove, PickPlaceSinkToCounter. Screen all seven at native speed, 20 starts/task/policy, retain all results; SR >=65% qualifies for the primary independent test (30 new starts per eligible task). Calibrate the gripper window and map arm channels separately from base/torso/mode. Do not copy 11 rows or 0.05m scaling blindly. Evaluate Native, Uniform, calibrated FW, TVE, verified LM, predictive and supported combined method on identical starts. Do not start all 365 tasks. Compare relative improvements within each benchmark/policy, not absolute SR across different benchmarks.
+RoboCasa: follow [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) for source checkout, simulator/assets, official checkpoint downloads and model forks. GR00T dependency resolution and both policy adapters remain unverified. Use official native parity first. Seven tasks: PickPlaceCounterToStove, PickPlaceCounterToCabinet, OpenDrawer, CloseFridge, SlideDishwasherRack, TurnOffStove, PickPlaceSinkToCounter. Screen all seven at native speed, 20 starts/task/policy, retain all results; SR >=65% qualifies for the primary independent test (30 new starts per eligible task). Calibrate the gripper window and map arm channels separately from base/torso/mode. Do not copy 11 rows or 0.05m scaling blindly. First evaluate Native and Uniform@2/@3, then calibrated FW, TVE, verified LM and frozen Full at two conditions on identical starts. Do not repeat full M2/M3 ablation on transfer. Do not start all 365 tasks. Compare relative improvements within each benchmark/policy, not absolute SR across different benchmarks.
 
 CALVIN is **not required for the current assignment**. Only if a specific long-horizon research question remains after LIBERO/RoboCasa review, use the frozen RLinf/RLinf-Pi05-CALVIN-ABC-D-SFT checkpoint, scene D, and up to 100 preselected official five-instruction sequences, stratified by first task (grasp, drawer, slider, push, button/light). Preserve the full chain and report success@1–5 and average completed length, not an official all-1000-chain score. The existing CALVIN wrapper is baseline-only and not validated with M2/M3; follow [BENCHMARK_SCOPE.md](docs/BENCHMARK_SCOPE.md) for task selection, official environment references and port acceptance. No full suite by default. BiGym remains optional. LIBERO may expand to all 40 only after method freeze if a full-suite main result is needed and paired controls/resources permit.
 
