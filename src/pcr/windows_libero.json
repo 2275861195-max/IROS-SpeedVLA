@@ -1,0 +1,40 @@
+{
+ "protocol": "LIBERO gripper step-response bench with objects (rules: pcr/calibration.py, docs/gripper_calibration.md)",
+ "dt_s": 0.05,
+ "note_levels": "gripper level = multiplier of the internal finger-target ramp; 1.0 = unmodified LIBERO Panda gripper (the default)",
+ "levels": {
+  "0.5": {
+   "W_close": 11,
+   "W_open": 18,
+   "T_close_steps": 11.0,
+   "T_open_steps": 18.0,
+   "T90_close_steps": 18.0,
+   "T90_open_steps": 18.0
+  },
+  "1.0": {
+   "W_close": 7,
+   "W_open": 11,
+   "T_close_steps": 7.0,
+   "T_open_steps": 11.0,
+   "T90_close_steps": 11.0,
+   "T90_open_steps": 12.0
+  },
+  "1.5": {
+   "W_close": 5,
+   "W_open": 9,
+   "T_close_steps": 5.0,
+   "T_open_steps": 9.0,
+   "T90_close_steps": 9.0,
+   "T90_open_steps": 9.0
+  },
+  "2.0": {
+   "W_close": 5,
+   "W_open": 8,
+   "T_close_steps": 5.0,
+   "T_open_steps": 8.0,
+   "T90_close_steps": 8.0,
+   "T90_open_steps": 9.0
+  }
+ },
+ "note_windows": "W_close / W_open: medians, the default windows of method pcr. T90_*: 90 % points of the same measurements, the rule pcr/calibration.py now uses. T90_close of level 1.0 is FW-11."
+}

@@ -28,6 +28,8 @@ external/robocasa-openpi/
 external/robocasa-leaderboard/
 
 # Checkpoints, datasets, logs, videos
+results/
+data/
 checkpoints/
 datasets/
 runs/
@@ -42,6 +44,7 @@ videos/
 *.gif
 *.jsonl
 *.npz
+!tests/golden/*.npz
 *.h5
 *.hdf5
 *.tar.gz
