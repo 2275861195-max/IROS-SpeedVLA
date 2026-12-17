@@ -1,5 +1,7 @@
 # IROS-SpeedVLA：让冻结的 VLA 策略执行得更快
 
+> **Response-aware development branch:** 博士生先读 [实验总手册](docs/RESPONSE_EXPERIMENT_RUNBOOK.md)（P0–P4、policy/benchmark、命令、验收与交付）和 [M2/M3 候选模块](docs/RESPONSE_MODULES.md)。候选代码尚未接入真实 rollout；原 FW-11/TVE 接口保持不变。未发表的私有 baseline 不在本公开分支。
+
 策略看一次图，输出一串动作（动作块）。我们不重新训练策略，不改底层控制器，只改这串动作**按多快的节奏执行**。
 
 仓库有两部分：
