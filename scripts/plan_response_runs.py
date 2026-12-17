@@ -25,6 +25,8 @@ def main():
                 "--suites",suite,"--tasks",",".join(map(str,tasks)),
                 "--inits",split["init"],"--key",str(split["key"]),
                 "--seeded","--port",str(a.port),"--out",a.out.rstrip("/")+"/"+suite+".csv"]
+        if a.phase.startswith('predictive-'):
+            args += ['--trace-dir', a.out.rstrip('/')+'/traces/'+suite]
         print(" ".join(shlex.quote(x) for x in args))
 
 
