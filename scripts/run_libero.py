@@ -62,6 +62,7 @@ def main():
     ap.add_argument('--tasks', default='0-9'); ap.add_argument('--inits', default='0-19'); ap.add_argument('--key', type=int, default=0)
     ap.add_argument('--host', default='localhost'); ap.add_argument('--port', type=int, default=8000); ap.add_argument('--seeded', action='store_true')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--trace-dir', type=Path, default=None, help='optional per-episode diagnostic JSON, use a fresh output directory')
     a = ap.parse_args()
     for m in a.methods:
         parse(m)
@@ -81,9 +82,19 @@ def main():
                 env, states, text = open_task(suite, task)
                 for init, method in todo:
                     t = time.monotonic(); rt = make_retimer(method, native_rows=5)
-                    r = run_episode(env, suite, states[init], rt, pi05_chunks(client, text, policy_seed(suite, task, init, a.key) if a.seeded else None))
+                    trace = {'detailed': True} if a.trace_dir is not None else None
+                    r = run_episode(env, suite, states[init], rt, pi05_chunks(client, text, policy_seed(suite, task, init, a.key) if a.seeded else None), trace=trace)
+                    elapsed = time.monotonic() - t
+                    if trace is not None:
+                        a.trace_dir.mkdir(parents=True, exist_ok=True)
+                        safe = hashlib.sha256(method.encode()).hexdigest()[:12]
+                        path = a.trace_dir / ('%s_%d_%d_%d_%s.json' % (suite, task, init, a.key, safe))
+                        trace.update(method=method, suite=suite, task=task, init=init, key=a.key, summary=r)
+                        tmp = path.with_suffix('.tmp')
+                        tmp.write_text(json.dumps(trace, allow_nan=False))
+                        tmp.replace(path)
                     w.writerow(dict(r, method=method, suite=suite, task=task, init=init, key=a.key, speeds=' '.join('%g' % d['rate'] for d in rt.decisions),
-                                    seconds=round(time.monotonic() - t, 1))); f.flush()
+                                    seconds=round(elapsed, 1))); f.flush()
                     print(method, suite, task, init, 'success' if r['success'] else 'fail', r['steps'], flush=True)
                 env.close()
 
