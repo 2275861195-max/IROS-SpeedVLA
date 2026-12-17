@@ -1,24 +1,29 @@
-"""Print existing LIBERO baseline commands; does not launch simulations."""
+"""Print reproducible LIBERO command shards; never starts experiments itself."""
 import argparse
+from pathlib import Path
 import shlex
+import yaml
 
-PILOT = {"libero_spatial":"0,3", "libero_object":"0,5",
-         "libero_goal":"2,6", "libero_10":"0,4"}
-METHODS = ["native","uniform@3","fw11@2","fw11@2.5","fw11@3","fw11@4"]
+BASE = ["native","uniform@3","fw11@2","fw11@2.5","fw11@3","fw11@4"]
+PREDICTIVE = ["native","uniform@3","fw11@3","predictive1@3","predictive@3"]
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--phase", choices=["pilot","confirm-baseline"], required=True)
+    p.add_argument("--phase", choices=["pilot","confirm-baseline","predictive-dev","predictive-confirm"], required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args()
-    print("set -eu")
+    config = yaml.safe_load((Path(__file__).resolve().parent.parent/"configs/representative_tasks.yaml").read_text())["libero"]
     pilot = a.phase == "pilot"
-    for suite, tasks in PILOT.items():
-        args = ["python","scripts/run_libero.py","--methods",*METHODS,
-                "--suites",suite,"--tasks",tasks if pilot else "0-9",
-                "--inits","0-9" if pilot else "10-29","--key","0" if pilot else "1",
+    dev = pilot or a.phase == "predictive-dev"
+    methods = PREDICTIVE if a.phase.startswith("predictive-") else BASE
+    split = config["dev" if dev else "test"]
+    print("set -eu")
+    for suite, tasks in config["pilot" if pilot else "representative"].items():
+        args = ["python","scripts/run_libero.py","--methods",*methods,
+                "--suites",suite,"--tasks",",".join(map(str,tasks)),
+                "--inits",split["init"],"--key",str(split["key"]),
                 "--seeded","--port",str(a.port),"--out",a.out.rstrip("/")+"/"+suite+".csv"]
         print(" ".join(shlex.quote(x) for x in args))
 
