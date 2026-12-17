@@ -22,6 +22,7 @@ class PredictiveController:
         if rt.action_mode != "delta" or rt.D != 7 or rt.gcol != 6 or rt.tve is not None:
             raise ValueError("predictive candidate supports 7D delta with TVE off")
         out = nominal.copy()
+        self.last_nominal = nominal.copy()
         if u1-u0 <= 1.+1e-9:
             self.counts["protected"] += 1
             self.last = {"reason": "native_stride"}
